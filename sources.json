@@ -1,0 +1,70 @@
+{
+  "meta": {
+    "name": "备考基座 · 公开时政订阅源",
+    "focusProvince": "福建",
+    "maxItems": 400,
+    "maxQuestions": 200,
+    "maxCandidatesForAi": 12,
+    "maxFallbackItemsPerRun": 5
+  },
+  "sources": [
+    {
+      "id": "gov-yaowen",
+      "type": "gov_json",
+      "url": "https://www.gov.cn/pushinfo/v150203/pushinfo.json",
+      "source": "中国政府网",
+      "tags": ["全国", "要闻"],
+      "limit": 20,
+      "enabled": true
+    },
+    {
+      "id": "gov-zhengce",
+      "type": "gov_policy_json",
+      "url": "https://www.gov.cn/zhengce/zuixin/ZUIXINZHENGCE.json",
+      "source": "中国政府网",
+      "tags": ["全国", "政策"],
+      "limit": 15,
+      "enabled": true
+    },
+    {
+      "id": "qstheory",
+      "type": "html_links",
+      "url": "https://www.qstheory.cn/",
+      "pattern": "https?://www\\.qstheory\\.cn/202\\d{5}/[a-f0-9]+/c\\.html",
+      "source": "求是网",
+      "tags": ["全国", "理论"],
+      "limit": 10,
+      "enabled": true
+    },
+    {
+      "id": "stats-zxfb",
+      "type": "html_links",
+      "url": "https://www.stats.gov.cn/sj/zxfb/",
+      "pattern": "t202\\d{5}_\\d+\\.html",
+      "source": "国家统计局",
+      "tags": ["全国", "数据"],
+      "limit": 10,
+      "enabled": true
+    },
+    {
+      "id": "fujian-yw",
+      "type": "html_links",
+      "url": "https://www.fujian.gov.cn/xwdt/fjyw/",
+      "pattern": "t202\\d{5}_\\d+\\.htm",
+      "source": "福建省人民政府",
+      "tags": ["地方-福建", "省情"],
+      "limit": 10,
+      "enabled": true
+    },
+    {
+      "id": "mee-yw",
+      "type": "html_links",
+      "url": "https://www.mee.gov.cn/ywdt/hjywnews/",
+      "pattern": "t202\\d{5}_\\d+\\.shtml",
+      "source": "生态环境部",
+      "tags": ["生态", "专业"],
+      "limit": 10,
+      "enabled": true
+    }
+  ]
+}
