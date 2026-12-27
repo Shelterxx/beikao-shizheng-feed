@@ -274,7 +274,7 @@ body.in-run #practice-dock{ display:flex; }
 .btn:disabled{ opacity:.45; }
 .btn[hidden]{ display:none !important; }
 .btn + .btn{ margin-top:8px; }
-.grid2 .btn + .btn,.row .btn + .btn,.row-wrap .btn + .btn,.q-tools .btn + .btn,.q-nav-desk .btn + .btn,#practice-dock .btn + .btn,.modal-actions .btn + .btn,.loop-bar .btn + .btn,.reader-find .btn + .btn{ margin-top:0; }
+.grid2 .btn + .btn,.row .btn + .btn,.row-wrap .btn + .btn,.run-header .btn + .btn,.q-tools .btn + .btn,.q-nav-desk .btn + .btn,#practice-dock .btn + .btn,.modal-actions .btn + .btn,.loop-bar .btn + .btn,.reader-find .btn + .btn{ margin-top:0; }
 
 /* 分段导航条（学习中心） */
 .seg-bar{
@@ -827,8 +827,8 @@ var LS = {
   masteryPaths: 'beikao.masteryPaths',
   slashed: 'beikao.slashed'
 };
-var CACHE_VER = 'beikao-v7';
-var APP_SHELL_VERSION = '1.7.1';
+var CACHE_VER = 'beikao-v8';
+var APP_SHELL_VERSION = '1.7.2';
 var DEFAULT_OTA_URL = 'https://shelterxx.github.io/beikao-shizheng-feed/ota/manifest.json';
 var DEFAULT_OTA_FALLBACK = 'https://cdn.jsdelivr.net/gh/Shelterxx/beikao-shizheng-feed@main/public/ota/manifest.json';
 var BANK_ORDER = ['政治', '常识', '时政', '言语', '数量', '判断', '资料', '申论', '专业知识-环境'];
@@ -2637,7 +2637,11 @@ function render() {
   renderPracticeDock();
   var focusEl = S.focus && $('#' + S.focus); S.focus = null;
   if (S._keepScroll) { S._keepScroll = false; }
-  else if (!(r.name === 'practice' && r.arg === 'run')) window.scrollTo(0, 0);
+  else if (!(r.name === 'practice' && r.arg === 'run')) { S._lastRunPosKey = ''; window.scrollTo(0, 0); }
+  else if (active) {
+    var rk = active.key + ':' + active.idx;
+    if (S._lastRunPosKey !== rk) { S._lastRunPosKey = rk; window.scrollTo(0, 0); }
+  }
   if (focusEl) focusEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
@@ -3145,7 +3149,7 @@ function htmlPractice() {
     '<div class="grid2"><input type="number" id="topic-count" value="10" min="1" max="50" inputmode="numeric" aria-label="题数"><input type="text" id="topic-source" list="source-list" placeholder="来源筛选（如 广东/福建/国考）" aria-label="来源筛选"></div>' +
     '<datalist id="source-list"><option value="福建"></option><option value="广东"></option><option value="江苏"></option><option value="浙江"></option><option value="山东"></option><option value="四川"></option><option value="国考"></option></datalist>' +
     '<label class="check"><input type="checkbox" id="topic-noimg">不含图片题</label>' +
-    '<button class="btn primary" data-act="topic-start">开始专项练习</button></section>';
+    '<div class="row-wrap"><button class="btn primary grow" data-act="topic-start">开始专项练习</button><button class="btn tonal auto" data-act="topic-recite">背题速刷</button></div></section>';
   h += '</div><div>';
   h += '<section class="card" id="sec-wrong"><div class="card-head"><h3>错题重练与 FSRS 复习</h3><span class="tag ' + (srsInfo.dueIds.length ? 'bad' : wrongIds.length ? 'amber' : 'ok') + ' num">' + (srsInfo.dueIds.length ? ('今日到期 ' + srsInfo.dueIds.length) : (wrongIds.length + ' 道')) + '</span></div>' +
     '<div class="xs muted" style="margin-bottom:10px">排期中 <span class="num">' + srsInfo.upcomingCount + '</span> 道 · 已巩固（FSRS 稳定 ≥30 天）<span class="num">' + srsInfo.graduatedCount + '</span> 道 · 当前错题 <span class="num">' + wrongIds.length + '</span> 道</div>' +
@@ -3153,6 +3157,7 @@ function htmlPractice() {
       ? '<div class="row-wrap">' +
         (srsInfo.dueIds.length ? '<button class="btn primary grow" data-act="srs-start">' + ico('clock', 'ico-sm') + '<span>今日到期复习（' + srsInfo.dueIds.length + '）</span></button>' : '') +
         (wrongIds.length ? '<button class="btn ' + (srsInfo.dueIds.length ? 'auto' : 'primary grow') + '" data-act="wrong-start">全部错题（' + wrongIds.length + '）</button>' : '') +
+        (wrongIds.length ? '<button class="btn tonal auto" data-act="wrong-recite">错题背题</button>' : '') +
         '</div>'
       : '<div class="empty"><strong>暂无错题</strong>完成练习后错题会自动按 FSRS-5 遗忘曲线排期</div>') + '</section>';
   h += '<section class="card"><div class="row"><div class="grow"><h3>收藏与笔记</h3><div class="xs muted">已收录 ' + fc + ' 道好题 / 笔记，支持按库筛选与重练</div></div><button class="btn small tonal auto" data-act="nav" data-arg="favs">' + ico('star', 'ico-sm') + '<span>查看</span></button></div></section>';
@@ -3234,7 +3239,7 @@ function startQuick() {
     }).catch(function (e) { toast('加载失败：' + e.message); });
   });
 }
-function startTopicDirect(bank, tag, count, source, noimg) {
+function startTopicDirect(bank, tag, count, source, noimg, studyMode) {
   if (!BASE_DATA.banks[bank]) { toast('该库不存在'); return; }
   guardOverwrite(runKeyNow('topic'), function () {
     toast('正在准备题目…');
@@ -3250,15 +3255,15 @@ function startTopicDirect(bank, tag, count, source, noimg) {
       var items = BaseCore.pickBy({ 0: banks[bank] || [] }, function (q) { return pred(q, true); }, count, seedT, profile());
       if (!items.length) items = BaseCore.pickBy({ 0: banks[bank] || [] }, function (q) { return pred(q, false); }, count, seedT, profile());
       if (!items.length) { hideToast(); toast('没有符合条件的题目'); return; }
-      active = newRun({ key: runKeyNow('topic'), mode: 'topic', ids: items.map(function (q) { return q.id; }), bankNames: [bank], label: bank + (tag ? ' · ' + tag : '') + '专项' });
+      active = newRun({ key: runKeyNow('topic'), mode: 'topic', ids: items.map(function (q) { return q.id; }), bankNames: [bank], studyMode: !!studyMode, hadStudyMode: !!studyMode, label: bank + (tag ? ' · ' + tag : '') + (studyMode ? '背题' : '专项') });
       saveRun(active); hideToast(); go('practice/run');
     }).catch(function (e) { toast('加载失败：' + e.message); });
   });
 }
-function startTopic() {
-  startTopicDirect(S.topicBank, S.topicTag || null, Math.max(1, Math.min(50, +($('#topic-count') || {}).value || 10)), (($('#topic-source') || {}).value || '').trim(), !!($('#topic-noimg') || {}).checked);
+function startTopic(studyMode) {
+  startTopicDirect(S.topicBank, S.topicTag || null, Math.max(1, Math.min(50, +($('#topic-count') || {}).value || 10)), (($('#topic-source') || {}).value || '').trim(), !!($('#topic-noimg') || {}).checked, !!studyMode);
 }
-function startWrong(ids, bankNames, labelOpt, modeOpt) {
+function startWrong(ids, bankNames, labelOpt, modeOpt, studyMode) {
   var list = ids || BaseCore.stats(records, null, {}).wrongIds.filter(function (id) { return !isSlashed(id); });
   if (!list || !list.length) { toast('暂无错题'); return; }
   guardOverwrite(runKeyNow(modeOpt || 'wrong'), function () {
@@ -3267,7 +3272,7 @@ function startWrong(ids, bankNames, labelOpt, modeOpt) {
     ensureBanks(names).then(function () {
       var items = list.map(qById).filter(Boolean);
       if (!items.length) { hideToast(); toast('题目不在当前题库中'); return; }
-      active = newRun({ key: runKeyNow(modeOpt || 'wrong'), mode: modeOpt || 'wrong', ids: modeOpt === 'srs' ? items.map(function (q) { return q.id; }) : BaseCore.shuffle(items.map(function (q) { return q.id; }), todayStr() + '|' + Date.now()), bankNames: names, label: labelOpt || ('错题重练 · ' + items.length + ' 题') });
+      active = newRun({ key: runKeyNow(modeOpt || 'wrong'), mode: modeOpt || 'wrong', ids: modeOpt === 'srs' ? items.map(function (q) { return q.id; }) : BaseCore.shuffle(items.map(function (q) { return q.id; }), todayStr() + '|' + Date.now()), bankNames: names, studyMode: !!studyMode, hadStudyMode: !!studyMode, label: labelOpt || ((studyMode ? '错题背题 · ' : '错题重练 · ') + items.length + ' 题') });
       saveRun(active); hideToast(); go('practice/run');
     }).catch(function (e) { toast('加载失败：' + e.message); });
   });
@@ -3964,7 +3969,13 @@ function applyOtaUpdate() {
   }).then(function () {
     S.otaBusy = false;
     toast('热更新成功，正在重载…');
-    setTimeout(function () { ota.reloadApp().catch(function () { location.reload(); }); }, 300);
+    setTimeout(function () {
+      try {
+        location.replace(location.pathname + '?ota=' + Date.now() + '#/settings');
+      } catch (e) {
+        ota.reloadApp().catch(function () { location.reload(); });
+      }
+    }, 300);
   }).catch(function (err) {
     S.otaBusy = false;
     setOtaStatus('bad', '热更新失败：' + (err && err.message || '未知错误'));
@@ -3974,7 +3985,9 @@ function rollbackOtaUpdate() {
   var ota = getOtaPlugin();
   if (!ota) return;
   showConfirm('回退到 APK 内置版本？', '将删除本机下载的热更新外壳并重新加载安装包内置版本，不会影响任何刷题记录、闪卡或 AI 配置。', '确认回退', function () {
-    ota.rollback().catch(function (e) { toast('回退失败：' + (e && e.message || e)); });
+    ota.rollback().then(function () {
+      try { location.replace(location.pathname + '?ota=' + Date.now() + '#/settings'); } catch (e) { location.reload(); }
+    }).catch(function (e) { toast('回退失败：' + (e && e.message || e)); });
   }, true);
 }
 function initOtaOnBoot() {
@@ -5263,9 +5276,11 @@ function onDocClick(e) {
       S.topicTag = arg || null;
       var ch = $('#topic-chips'); if (ch) ch.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', (c.dataset.arg || null) === (S.topicTag || null)); });
       break;
-    case 'topic-start': startTopic(); break;
+    case 'topic-start': startTopic(false); break;
+    case 'topic-recite': startTopic(true); break;
     case 'weak-drill': startTopicDirect(t.dataset.bank, t.dataset.topic || null, +(t.dataset.count) || 10, '', false); break;
     case 'wrong-start': startWrong(); break;
+    case 'wrong-recite': startWrong(null, null, null, 'wrong', true); break;
     case 'srs-start': startSrsReview(); break;
     case 'fav-bank': S.favBank = arg; render(); break;
     case 'fav-note-only': S.favNoteOnly = !S.favNoteOnly; render(); break;
