@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "version": "1.7.0",
+  "version": "1.7.1",
   "minNativeCode": 8,
   "entry": "index.html",
-  "size": 360096,
-  "sha256": "3ec17632a5971e7c9bb0cdbd024bd698496ca463043a2b515de7a602158781f5",
-  "notes": "v1.7.0：原生零CORS流式AI+后台续聊+对话历史、纯外壳热更新加固、可审计三层个人学习记忆、4步精通之路闭环、FSRS-5科学间隔复习与Anki闪卡导出",
-  "publishedAt": "2026-12-27T04:18:28.481Z"
+  "size": 375660,
+  "sha256": "346fc33bade57cab2f7b9025486a03c493bba08f51a2b804e219949fb6ef4ce7",
+  "notes": "v1.7.1：带图题主力模型多模态看图讲题（不支持视觉自动切纯文字）、刷题背题模式、斩题与已斩题本、平板竖屏中屏适配",
+  "publishedAt": "2026-12-27T06:00:17.126Z"
 }
