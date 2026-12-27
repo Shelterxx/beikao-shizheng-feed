@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "version": "1.7.0",
+  "minNativeCode": 8,
+  "entry": "index.html",
+  "size": 307153,
+  "sha256": "24dcfb089cdb56c65f50654cb90c724d93dc05c8a33b310e9fb0ccaab6eae006",
+  "notes": "v1.7.0：外壳热更新底座 + 安卓原生零CORS真流式AI + AI对话历史持久化与断点续聊",
+  "publishedAt": "2026-12-27T03:44:00.675Z"
+}
