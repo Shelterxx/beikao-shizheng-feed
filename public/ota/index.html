@@ -262,7 +262,11 @@ body.in-run #practice-dock{ display:flex; }
 .btn.learn-tonal{ background:var(--learn-weak); border-color:var(--learn-line); color:var(--learn); }
 .btn.tonal{ background:var(--brand-weak); border-color:var(--brand-line); color:var(--brand); }
 .btn.ok{ background:var(--ok); border-color:var(--ok); color:var(--on-ok); }
+.btn.ok:hover:not(:disabled){ background:var(--ok); border-color:var(--ok); filter:brightness(.94); }
 .btn.bad{ background:var(--bad); border-color:var(--bad); color:#fff; }
+.btn.bad:hover:not(:disabled){ background:var(--bad); border-color:var(--bad); filter:brightness(.94); }
+.btn.tonal:hover:not(:disabled){ background:var(--brand-weak); border-color:var(--brand); }
+.btn.learn-tonal:hover:not(:disabled){ background:var(--learn-weak); border-color:var(--learn); }
 .btn.ghost{ background:transparent; border-color:transparent; color:var(--muted); }
 .btn.ghost:hover:not(:disabled){ background:var(--surface-2); color:var(--text); }
 .btn.small{ min-height:36px; width:auto; padding:0 12px; font-size:.82rem; font-weight:500; }
@@ -398,11 +402,45 @@ button.list-item:hover{ background:var(--surface-2); border-radius:8px; padding-
   border-top:1px dashed var(--line-strong); padding-top:14px;
   font-size:.94rem; line-height:1.7; color:var(--text);
 }
-.fc-rate-row{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
-.fc-rate-row .btn{ padding:0 6px; font-size:.78rem; white-space:nowrap; }
+.fc-rate-row{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:12px; }
+.fc-rate-row .btn{ padding:0 4px; font-size:.75rem; white-space:nowrap; }
 .fc-rate-row .btn + .btn{ margin-top:0; }
+@media (max-width:360px){ .fc-rate-row{ grid-template-columns:repeat(2,1fr); } }
 .fc-list-item{ padding:12px 0; border-bottom:1px solid var(--line); }
 .fc-list-item:last-child{ border-bottom:none; }
+
+/* 可审计三层记忆 & 精通之路 */
+.mem-layer{ border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--bg); margin-bottom:10px; }
+.mem-layer h4{ margin:0 0 6px; font-size:.86rem; display:flex; align-items:center; gap:6px; color:var(--text); }
+.mem-fact{
+  display:flex; align-items:flex-start; gap:8px; padding:8px 0;
+  border-top:1px solid var(--line); font-size:.82rem;
+}
+.mem-fact:first-of-type{ border-top:none; padding-top:4px; }
+.mem-fact.muted-fact{ opacity:.52; }
+.mem-fact-body{ flex:1; min-width:0; line-height:1.45; }
+.mem-fact-ev{ font-size:.72rem; color:var(--muted); margin-top:2px; }
+.mp-mini-bar{
+  display:flex; align-items:center; gap:8px; margin-top:8px; padding:7px 10px;
+  border-radius:9px; background:var(--learn-weak); border:1px solid var(--learn-line);
+}
+.mp-stepper{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:14px; }
+.mp-step{
+  min-height:42px; padding:6px 4px; border-radius:9px; border:1px solid var(--line);
+  background:var(--bg); font-size:.76rem; font-weight:600; color:var(--muted);
+  display:flex; align-items:center; justify-content:center; gap:4px;
+}
+.mp-step.cur{ border-color:var(--learn); background:var(--learn-weak); color:var(--learn); }
+.mp-step.done{ border-color:var(--ok-line); background:var(--ok-weak); color:var(--ok); }
+.mp-quiz-card{ border:1px solid var(--line); border-radius:10px; padding:13px; background:var(--bg); margin-bottom:12px; }
+.mp-quiz-card .q-stem{ font-size:.92rem; margin-bottom:10px; }
+.mp-diag-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:10px 0 12px; }
+@media (max-width:440px){ .mp-diag-grid{ grid-template-columns:1fr; } }
+.ai-sub-bar{
+  display:flex; align-items:center; gap:6px; padding:6px 14px;
+  border-bottom:1px solid var(--line); background:var(--bg); font-size:.74rem;
+}
+.ai-sub-bar .btn + .btn{ margin-top:0; }
 
 /* 阅读页目录（TOC）与背诵遮罩 */
 .reader-layout{ display:block; }
@@ -724,7 +762,8 @@ html[data-theme="dark"] #toast{ background:rgba(241,245,249,.94); color:#0B1120;
 <div id="lightbox" hidden role="dialog" aria-modal="true" aria-label="图片放大查看"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="../scripts/lib/core.js"></script>
+<script>window.BASE_DEFAULT_ROOT="./";window.BASE_DISABLE_SW=true;</script>
+<script src="lib/core.js"></script>
 <script src="data/core.js"></script>
 <script>
 'use strict';
@@ -753,7 +792,9 @@ var LS = {
   extraSzQuestions: 'beikao.extraSzQuestions',
   teacherPrefs: 'beikao.teacherPrefs',
   flashcards: 'beikao.flashcards',
-  aiSessions: 'beikao.aiSessions'
+  aiSessions: 'beikao.aiSessions',
+  memory: 'beikao.memory',
+  masteryPaths: 'beikao.masteryPaths'
 };
 var CACHE_VER = 'beikao-v6';
 var APP_SHELL_VERSION = '1.7.0';
@@ -1011,6 +1052,13 @@ var teacherPrefs = storeGet(LS.teacherPrefs, {});
 var flashcards = storeGet(LS.flashcards, []);
 if (!Array.isArray(flashcards)) flashcards = [];
 if (!teacherPrefs || typeof teacherPrefs !== 'object' || Array.isArray(teacherPrefs)) teacherPrefs = {};
+var userMemory = Object.assign({ enabled: true, goalNote: '', styleNote: '', customFacts: [], mutedAutoKeys: [] }, storeGet(LS.memory, {}));
+if (!userMemory || typeof userMemory !== 'object') userMemory = { enabled: true, goalNote: '', styleNote: '', customFacts: [], mutedAutoKeys: [] };
+if (!Array.isArray(userMemory.customFacts)) userMemory.customFacts = [];
+if (!Array.isArray(userMemory.mutedAutoKeys)) userMemory.mutedAutoKeys = [];
+if (typeof userMemory.enabled !== 'boolean') userMemory.enabled = true;
+var masteryPaths = storeGet(LS.masteryPaths, []);
+if (!Array.isArray(masteryPaths)) masteryPaths = [];
 var TEACHER_PRESETS = {
   balanced: { '资料': '花生-资料', '言语': '郭熙-言语', '判断': '聂佳-判断推理', '数量': '山东王-数量', '申论': '李梦圆-申论', '政治': '小y-政治' },
   beginner: { '资料': '高照-资料', '言语': '莫等闲-言语理解', '判断': '程永乐-判断推理', '数量': '小P-27数量', '申论': '张小龙-申论', '政治': '小y-政治' }
@@ -1066,7 +1114,8 @@ var aiStreamListenerReady = false;
 var aiReqSeq = 0;
 var fcPendingCards = null;
 function saveAiSessions() {
-  var trimmed = (aiSessions || []).filter(function (s) { return s && s.id && Array.isArray(s.messages); }).slice(0, 20).map(function (s) {
+  aiSessions = (aiSessions || []).filter(function (s) { return s && s.id && Array.isArray(s.messages); }).slice(0, 20);
+  var serialized = aiSessions.map(function (s) {
     var msgs = s.messages.slice();
     if (msgs.length > 25) {
       var sys = msgs[0] && msgs[0].role === 'system' ? [msgs[0]] : [];
@@ -1082,8 +1131,7 @@ function saveAiSessions() {
       copyText: String(s.copyText || '').slice(0, 4000)
     };
   });
-  aiSessions = trimmed;
-  storeSet(LS.aiSessions, trimmed);
+  storeSet(LS.aiSessions, serialized);
 }
 function findAiSession(id) {
   return (aiSessions || []).find(function (s) { return s && s.id === id; }) || null;
@@ -1228,6 +1276,8 @@ function extractAiJsonText(d) {
   if (d && Array.isArray(d.content)) {
     var txt = d.content.filter(function (b) { return b && b.type === 'text' && b.text; }).map(function (b) { return b.text; }).join('');
     if (txt) return txt;
+    var thTxt = d.content.filter(function (b) { return b && b.thinking; }).map(function (b) { return b.thinking; }).join('');
+    if (thTxt) return thTxt;
   }
   var c0 = d && d.choices && d.choices[0];
   if (c0) {
@@ -1312,7 +1362,7 @@ function callAiChat(messages, opts) {
     body = {
       model: aiCfg.model,
       messages: chatMsgs,
-      max_tokens: opts.maxTokens || 2048,
+      max_tokens: opts.maxTokens || 4096,
       temperature: opts.temperature != null ? opts.temperature : 0.4,
       stream: true
     };
@@ -1557,7 +1607,89 @@ function openNoteModal(q, onSaved) {
     if (onSaved) onSaved(); else render();
   };
 }
-/* ---- 艾宾浩斯错题复习（1 / 3 / 7 / 14 天） ---- */
+/* ---- FSRS-5 科学间隔复习引擎（借鉴 open-spaced-repetition/ts-fsrs, MIT） ---- */
+var FSRS_W = [0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345, 1.4604, 0.0046, 1.54575, 0.1192, 1.01925, 1.9395, 0.11, 0.29605, 2.2698, 0.2315, 2.9898, 0.51655, 0.6621];
+var FSRS_DECAY = 0.5;
+var FSRS_FACTOR = 19 / 81;
+var FSRS_RETENTION = 0.9;
+var FSRS_MAX_IVL = 180;
+function fsrsClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function fsrsRound(v) { return Math.round(v * 1e6) / 1e6; }
+function daysBetween(d1, d2) {
+  if (!d1 || !d2) return 0;
+  var a = String(d1).split('-').map(Number), b = String(d2).split('-').map(Number);
+  if (a.length < 3 || b.length < 3) return 0;
+  var t1 = new Date(a[0], a[1] - 1, a[2]).getTime();
+  var t2 = new Date(b[0], b[1] - 1, b[2]).getTime();
+  return Math.max(0, Math.round((t2 - t1) / 86400000));
+}
+function fsrsForgettingCurve(elapsedDays, s) {
+  if (!s || s <= 0) return 0;
+  return fsrsClamp(Math.pow(1 + (FSRS_FACTOR * Math.max(0, elapsedDays)) / s, -FSRS_DECAY), 0, 1);
+}
+function fsrsNextInterval(s) {
+  var mod = (Math.pow(FSRS_RETENTION, 1 / -FSRS_DECAY) - 1) / FSRS_FACTOR;
+  return fsrsClamp(Math.round(Math.max(0.01, s) * mod), 1, FSRS_MAX_IVL);
+}
+function fsrsInitD(g) { return fsrsClamp(FSRS_W[4] - Math.exp((g - 1) * FSRS_W[5]) + 1, 1, 10); }
+function fsrsFromLegacy(item) {
+  if (!item) return null;
+  if (typeof item.s === 'number' && item.s > 0 && typeof item.d === 'number' && item.d >= 1) {
+    return { s: item.s, d: item.d, reps: item.reps || 0, lapses: item.lapses || 0 };
+  }
+  var lv = typeof item.stage === 'number' ? item.stage : (typeof item.box === 'number' ? item.box : 0);
+  if (lv <= 0 && !item.lastDate) return null;
+  var approxS = [0.4, 1.5, 4.0, 9.0, 21.0][fsrsClamp(lv, 0, 4)] || 1.0;
+  return { s: approxS, d: 5.5, reps: Math.max(1, lv), lapses: 0 };
+}
+function fsrsStep(item, elapsedDays, grade) {
+  var g = fsrsClamp(Math.round(grade || 3), 1, 4);
+  var t = Math.max(0, Number(elapsedDays) || 0);
+  var mem = fsrsFromLegacy(item);
+  var newS, newD, reps, lapses;
+  if (!mem) {
+    newS = fsrsClamp(FSRS_W[g - 1], 0.01, 36500);
+    newD = fsrsInitD(g);
+    reps = g === 1 ? 0 : 1;
+    lapses = g === 1 ? 1 : 0;
+  } else {
+    var d = mem.d, s = mem.s, r = fsrsForgettingCurve(t, s);
+    if (t === 0) {
+      newS = fsrsClamp(s * Math.exp(FSRS_W[17] * (g - 3 + FSRS_W[18])), 0.01, 36500);
+    } else if (g === 1) {
+      var sFail = FSRS_W[11] * Math.pow(d, -FSRS_W[12]) * (Math.pow(s + 1, FSRS_W[13]) - 1) * Math.exp((1 - r) * FSRS_W[14]);
+      var sMin = s / Math.exp(FSRS_W[17] * FSRS_W[18]);
+      newS = fsrsClamp(sMin, 0.01, Math.max(0.01, sFail));
+    } else {
+      var hardPen = g === 2 ? FSRS_W[15] : 1;
+      var easyBnd = g === 4 ? FSRS_W[16] : 1;
+      newS = fsrsClamp(s * (1 + Math.exp(FSRS_W[8]) * (11 - d) * Math.pow(s, -FSRS_W[9]) * (Math.exp((1 - r) * FSRS_W[10]) - 1) * hardPen * easyBnd), 0.01, 36500);
+    }
+    var deltaD = -FSRS_W[6] * (g - 3);
+    var damped = d + (deltaD * (10 - d)) / 9;
+    newD = fsrsClamp(FSRS_W[7] * fsrsInitD(4) + (1 - FSRS_W[7]) * damped, 1, 10);
+    reps = g === 1 ? (mem.reps || 0) : ((mem.reps || 0) + 1);
+    lapses = g === 1 ? ((mem.lapses || 0) + 1) : (mem.lapses || 0);
+  }
+  var ivl = g === 1 ? 1 : fsrsNextInterval(newS);
+  return { s: fsrsRound(newS), d: fsrsRound(newD), reps: reps, lapses: lapses, interval: ivl };
+}
+function fsrsPreview(card, today) {
+  var td = today || todayStr();
+  var el = (card && card.lastDate) ? daysBetween(card.lastDate, td) : 0;
+  return {
+    1: fsrsStep(card, el, 1).interval,
+    2: fsrsStep(card, el, 2).interval,
+    3: fsrsStep(card, el, 3).interval,
+    4: fsrsStep(card, el, 4).interval
+  };
+}
+function fsrsRetention(card, today) {
+  var mem = fsrsFromLegacy(card);
+  if (!mem || !card || !card.lastDate) return null;
+  var el = daysBetween(card.lastDate, today || todayStr());
+  return Math.round(fsrsForgettingCurve(el, mem.s) * 100);
+}
 function srsAddDays(dateStr, days) {
   var p = String(dateStr || todayStr()).split('-').map(Number);
   return BaseCore.dateStr(BaseCore.addDays(new Date(p[0], p[1] - 1, p[2]), days));
@@ -1566,23 +1698,38 @@ function syncSrsFromRecords() {
   var st = BaseCore.stats(records, null, {}), changed = false, today = todayStr();
   (st.wrongIds || []).forEach(function (id) {
     if (!srs[id]) {
-      srs[id] = { stage: 0, nextDate: today, wrongCount: 1, lastDate: '' };
+      srs[id] = { stage: 0, s: 0, d: 0, reps: 0, lapses: 0, nextDate: today, wrongCount: 1, lastDate: '' };
       changed = true;
     }
   });
   if (changed) storeSet(LS.srs, srs);
 }
+function isSrsGraduated(it) {
+  if (!it) return false;
+  if (typeof it.s === 'number' && it.s >= 30 && (it.reps || 0) >= 4) return true;
+  if (!(typeof it.s === 'number' && it.s > 0) && it.stage >= SRS_DAYS.length) return true;
+  return false;
+}
 function updateSrs(qid, ok, mode) {
   var today = todayStr(), cur = srs[qid];
+  var elapsed = (cur && cur.lastDate) ? daysBetween(cur.lastDate, today) : 0;
   if (!ok) {
-    srs[qid] = { stage: 0, nextDate: srsAddDays(today, SRS_DAYS[0]), wrongCount: (cur ? (cur.wrongCount || 0) : 0) + 1, lastDate: today };
+    var rf = fsrsStep(cur, elapsed, 1);
+    srs[qid] = {
+      stage: 0,
+      s: rf.s, d: rf.d, reps: rf.reps, lapses: rf.lapses,
+      nextDate: srsAddDays(today, rf.interval),
+      wrongCount: (cur ? (cur.wrongCount || 0) : 0) + 1,
+      lastDate: today
+    };
     return true;
   }
-  if (cur && cur.stage < SRS_DAYS.length && (mode === 'srs' || today >= cur.nextDate) && cur.lastDate !== today) {
-    var ns = cur.stage + 1;
+  if (cur && !isSrsGraduated(cur) && (mode === 'srs' || mode === 'mastery' || !cur.nextDate || today >= cur.nextDate) && cur.lastDate !== today) {
+    var rg = fsrsStep(cur, elapsed, 3);
     srs[qid] = {
-      stage: ns,
-      nextDate: ns < SRS_DAYS.length ? srsAddDays(today, SRS_DAYS[ns]) : '',
+      stage: Math.min(SRS_DAYS.length, (cur.stage || 0) + 1),
+      s: rg.s, d: rg.d, reps: rg.reps, lapses: rg.lapses,
+      nextDate: srsAddDays(today, rg.interval),
       wrongCount: cur.wrongCount || 1,
       lastDate: today
     };
@@ -1594,11 +1741,11 @@ function srsSummary() {
   var today = todayStr(), due = [], upcoming = 0, graduated = 0;
   Object.keys(srs).forEach(function (id) {
     var it = srs[id]; if (!it) return;
-    if (it.stage >= SRS_DAYS.length) { graduated++; return; }
-    if (!it.nextDate || it.nextDate <= today) due.push({ id: id, nextDate: it.nextDate || today, wrongCount: it.wrongCount || 1 });
+    if (isSrsGraduated(it)) { graduated++; return; }
+    if (!it.nextDate || it.nextDate <= today) due.push({ id: id, nextDate: it.nextDate || today, wrongCount: it.wrongCount || 1, s: it.s || 0 });
     else upcoming++;
   });
-  due.sort(function (a, b) { return b.wrongCount - a.wrongCount || a.nextDate.localeCompare(b.nextDate); });
+  due.sort(function (a, b) { return b.wrongCount - a.wrongCount || a.s - b.s || a.nextDate.localeCompare(b.nextDate); });
   return { dueIds: due.map(function (x) { return x.id; }), upcomingCount: upcoming, graduatedCount: graduated };
 }
 /* ---- 阅读位置保存 & 文内高亮搜索 ---- */
@@ -1863,17 +2010,182 @@ function rateFlashcard(id, rating) {
   var card = flashcards.find(function (x) { return x && x.id === id; });
   if (!card) return;
   var today = todayStr();
-  if (rating === 'again') {
-    card.box = 0;
-    card.nextDate = srsAddDays(today, 1);
-  } else if (rating === 'hard') {
-    card.box = 1;
-    card.nextDate = srsAddDays(today, 3);
-  } else {
-    card.box = Math.min(SRS_DAYS.length - 1, (card.box || 0) + 1);
-    card.nextDate = srsAddDays(today, SRS_DAYS[card.box]);
-  }
+  var gradeMap = { again: 1, hard: 2, good: 3, easy: 4 };
+  var grade = gradeMap[rating] || 3;
+  var elapsed = card.lastDate ? daysBetween(card.lastDate, today) : 0;
+  var res = fsrsStep(card, elapsed, grade);
+  card.s = res.s;
+  card.d = res.d;
+  card.reps = res.reps;
+  card.lapses = res.lapses;
+  card.lastDate = today;
+  card.nextDate = srsAddDays(today, res.interval);
+  card.box = grade === 1 ? 0 : Math.min(SRS_DAYS.length - 1, Math.floor(Math.min(3, res.s / 4)));
   saveFlashcards();
+}
+function buildAnkiTsv(cards) {
+  var ankiCell = function (s) { return esc(String(s || '')).replace(/\r?\n/g, '<br>').replace(/\t/g, ' '); };
+  var sanTag = function (s) { return String(s || '').trim().replace(/[\s\t\r\n]+/g, '_'); };
+  var lines = ['#separator:tab', '#html:true', '#deck column:1', '#tags column:4'];
+  (cards || []).forEach(function (c) {
+    if (!c || !c.front || !c.back) return;
+    var bank = String(c.bank || '通用').replace(/[\t\r\n]+/g, ' ').trim();
+    var deck = '行测申论通::' + bank;
+    var srcNote = [c.methodId, c.lessonTitle].filter(Boolean).join(' · ');
+    var backHtml = ankiCell(c.back) + (srcNote ? ('<br><small>' + ankiCell(srcNote) + '</small>') : '');
+    var tags = ['行测申论通', bank, c.methodId || ''].filter(Boolean).map(sanTag).join(' ');
+    lines.push([deck, ankiCell(c.front), backHtml, tags].join('\t'));
+  });
+  return lines.join('\n') + '\n';
+}
+/* ---- 可审计三层个人学习记忆（L1→L2→L3，借鉴 HKUDS/DeepTutor Apache-2.0） ---- */
+function saveUserMemory() { storeSet(LS.memory, userMemory); }
+function addCustomMemoryFact(bank, text, source) {
+  var clean = String(text || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+  if (!clean) return false;
+  var bk = String(bank || '通用').trim() || '通用';
+  var id = 'mf-' + BaseCore.fnv1a(bk + '|' + clean).toString(36);
+  if (userMemory.customFacts.some(function (f) { return f && f.id === id; })) return false;
+  userMemory.customFacts.unshift({ id: id, bank: bk, text: clean, source: String(source || '手动记录'), updatedAt: isoLocal() });
+  if (userMemory.customFacts.length > 40) userMemory.customFacts = userMemory.customFacts.slice(0, 40);
+  saveUserMemory();
+  return true;
+}
+function computeAuditableMemory() {
+  var p = profile(), cd = p ? BaseCore.countdown(p, new Date()) : { event: '笔试', days: null };
+  var st = BaseCore.stats(records, banks, {});
+  var cut7 = BaseCore.dateStr(BaseCore.addDays(new Date(), -6));
+  var s7 = records.filter(function (r) { return r.t === 'session' && r.date >= cut7; }).length;
+  var doneMp = masteryPaths.filter(function (m) { return m && m.status === 'done'; }).length;
+  var l1 = {
+    answered: st.answered || 0,
+    sessions7d: s7,
+    wrongCount: (st.wrongIds || []).length,
+    srsDue: srsSummary().dueIds.length,
+    learnedCount: learnedCount(),
+    flashcardCount: flashcards.length,
+    aiSessionCount: aiSessions.length,
+    masteryDoneCount: doneMp
+  };
+  var mutedSet = new Set(userMemory.mutedAutoKeys || []);
+  var l2 = [];
+  Object.keys(st.byBank || {}).forEach(function (b) {
+    var r = st.byBank[b];
+    if (r.n >= 2 && r.accuracy < 0.75) {
+      var k = 'bank-weak:' + b;
+      l2.push({ key: k, bank: b, label: b + '当前正确率偏低（' + pct(r.accuracy) + '，' + r.c + '/' + r.n + '）', evidence: 'L1 刷题记录 ' + r.n + ' 题', priority: 90 - Math.round(r.accuracy * 50), muted: mutedSet.has(k) });
+    } else if (r.n >= 4 && r.accuracy >= 0.85) {
+      var ks = 'bank-ok:' + b;
+      l2.push({ key: ks, bank: b, label: b + '基础稳固（' + pct(r.accuracy) + '，' + r.c + '/' + r.n + '）', evidence: 'L1 刷题记录 ' + r.n + ' 题', priority: 20, muted: mutedSet.has(ks) });
+    }
+  });
+  Object.keys(st.byTopic || {}).forEach(function (kTopic) {
+    var r = st.byTopic[kTopic];
+    if (r.n >= 1 && r.accuracy < 0.7) {
+      var sp = kTopic.split(' / '), bName = sp[0] || '通用';
+      var kt = 'topic-weak:' + kTopic;
+      l2.push({ key: kt, bank: bName, label: '薄弱考点「' + kTopic + '」（' + r.c + '/' + r.n + '）', evidence: 'L1 错题统计', priority: 100 - Math.round(r.accuracy * 40), muted: mutedSet.has(kt) });
+    }
+  });
+  var fcLapsed = flashcards.filter(function (c) { return c && (c.lapses || 0) >= 1; }).sort(function (a, b) { return (b.lapses || 0) - (a.lapses || 0); }).slice(0, 4);
+  fcLapsed.forEach(function (c) {
+    var kf = 'fc-lapse:' + c.id;
+    l2.push({ key: kf, bank: c.bank || '通用', label: '易忘口诀：' + String(c.front || '').slice(0, 34), evidence: 'L1 闪卡遗忘 ' + c.lapses + ' 次', priority: 75, muted: mutedSet.has(kf) });
+  });
+  Object.keys(favs).slice(-6).forEach(function (qid) {
+    var fv = favs[qid];
+    if (fv && (fv.note || '').trim()) {
+      var kn = 'note:' + qid;
+      l2.push({ key: kn, bank: fv.bank || '通用', label: '自记心得：' + fv.note.slice(0, 40), evidence: 'L1 收藏笔记 ' + qid, priority: 50, muted: mutedSet.has(kn) });
+    }
+  });
+  masteryPaths.slice(0, 4).forEach(function (mp) {
+    if (!mp) return;
+    var km = 'mp:' + mp.id;
+    l2.push({ key: km, bank: mp.bank || '通用', label: (mp.status === 'done' ? '已精通：' : '攻克中：') + mp.title, evidence: 'L1 精通之路', priority: mp.status === 'done' ? 30 : 65, muted: mutedSet.has(km) });
+  });
+  l2.sort(function (a, b) { return b.priority - a.priority; });
+  l2 = l2.slice(0, 12);
+  var weakTop = l2.filter(function (x) { return !x.muted && x.priority >= 70; }).slice(0, 2).map(function (x) { return x.bank; });
+  var l3 = {
+    profileName: p ? p.name : '未选档案',
+    countdownText: cd.days == null ? '未设倒计时' : ('距' + (cd.event || '笔试') + ' ' + cd.days + ' 天'),
+    topFocus: weakTop.length ? weakTop.join('、') : '均衡打基础',
+    goalNote: String(userMemory.goalNote || '').trim(),
+    styleNote: String(userMemory.styleNote || '').trim(),
+    customFacts: userMemory.customFacts || []
+  };
+  return { l1: l1, l2: l2, l3: l3 };
+}
+function buildAiMemoryContext(optBank) {
+  if (userMemory.enabled === false) return '';
+  var mem = computeAuditableMemory();
+  var lines = [];
+  if (mem.l3.goalNote) lines.push('- 考生目标：' + mem.l3.goalNote);
+  if (mem.l3.styleNote) lines.push('- 讲解偏好：' + mem.l3.styleNote);
+  var custom = mem.l3.customFacts.slice().sort(function (a, b) {
+    var am = optBank && a.bank === optBank ? 1 : 0, bm = optBank && b.bank === optBank ? 1 : 0;
+    return bm - am;
+  }).slice(0, 4);
+  custom.forEach(function (f) { lines.push('- [' + f.bank + '] ' + f.text); });
+  var auto = mem.l2.filter(function (x) { return !x.muted; }).sort(function (a, b) {
+    var am = optBank && a.bank === optBank ? 1 : 0, bm = optBank && b.bank === optBank ? 1 : 0;
+    return (bm - am) || (b.priority - a.priority);
+  }).slice(0, 4);
+  auto.forEach(function (x) { lines.push('- [' + x.bank + '] ' + x.label); });
+  if (!lines.length) return '';
+  return ('【考生个人学习记忆（纯本地可审计，请据此因材施教）】\n档案：' + mem.l3.profileName + '（' + mem.l3.countdownText + '）\n' + lines.join('\n')).slice(0, 450);
+}
+function withMemoryPrompt(sysPrompt, optBank) {
+  var ctx = buildAiMemoryContext(optBank);
+  return ctx ? (String(sysPrompt || '') + '\n\n' + ctx) : String(sysPrompt || '');
+}
+/* ---- 轻量精通之路（Mastery Path 状态机，借鉴 DeepTutor） ---- */
+function saveMasteryPaths() { storeSet(LS.masteryPaths, masteryPaths); }
+function findMasteryPath(id) { return masteryPaths.find(function (m) { return m && m.id === id; }) || null; }
+function createOrOpenMasteryPath(cfg) {
+  var bank = String(cfg.bank || '资料');
+  var topic = String(cfg.topic || '');
+  var methodId = String(cfg.methodId || '');
+  var lessonIdx = (typeof cfg.lessonIdx === 'number') ? cfg.lessonIdx : null;
+  var title = String(cfg.title || (bank + (topic ? (' · ' + topic) : ' 精进')));
+  var exist = masteryPaths.find(function (m) {
+    return m && m.status !== 'done' && m.bank === bank && m.topic === topic && m.methodId === methodId && m.lessonIdx === lessonIdx;
+  });
+  if (exist) { go('mastery/' + encodeURIComponent(exist.id)); return exist; }
+  var mp = {
+    id: 'mp-' + Date.now().toString(36) + '-' + BaseCore.fnv1a(title + Math.random()).toString(36).slice(0, 4),
+    title: title, bank: bank, topic: topic, methodId: methodId, lessonIdx: lessonIdx,
+    stage: 0, status: 'doing', diagLevel: '',
+    quizIds: [], quizAnswers: {}, quizScore: null,
+    takeaway: '', cardSaved: false, memSaved: false,
+    updatedAt: Date.now()
+  };
+  masteryPaths.unshift(mp);
+  if (masteryPaths.length > 30) masteryPaths = masteryPaths.slice(0, 30);
+  saveMasteryPaths();
+  go('mastery/' + encodeURIComponent(mp.id));
+  return mp;
+}
+function startRecommendedMasteryPath() {
+  var st = BaseCore.stats(records, banks, {});
+  var weakTp = Object.keys(st.byTopic || {}).filter(function (k) { return st.byTopic[k].n >= 1 && st.byTopic[k].accuracy < 0.75; })
+    .sort(function (a, b) { return st.byTopic[a].accuracy - st.byTopic[b].accuracy; })[0];
+  if (weakTp) {
+    var sp = weakTp.split(' / '), bName = sp[0], tName = sp[1] || '';
+    var mm = methodForBank(bName);
+    return createOrOpenMasteryPath({ bank: bName, topic: tName, methodId: mm ? mm.id : '', lessonIdx: null, title: bName + (tName ? (' · ' + tName) : '') });
+  }
+  var nextML = nextMicroLessonForProfile(profile(), getReadSet());
+  if (nextML) {
+    return createOrOpenMasteryPath({
+      bank: nextML.bank, topic: nextML.lesson.topic || '', methodId: nextML.method.id,
+      lessonIdx: nextML.lesson.idx, title: nextML.bank + ' · ' + nextML.lesson.title
+    });
+  }
+  var core = coreMethodsForProfile(profile())[0];
+  if (core) return createOrOpenMasteryPath({ bank: core.bank, topic: '', methodId: core.method.id, lessonIdx: 0, title: core.bank + ' · ' + core.method.id });
+  toast('请先选择备考档案');
 }
 function methodForBank(bankName) {
   var p = profile();
@@ -2056,7 +2368,7 @@ function route() {
 }
 function tabOf(r) {
   if (['today', 'learn', 'practice', 'stats', 'more'].indexOf(r.name) >= 0) return r.name;
-  if (r.name === 'methods' || r.name === 'shizheng') return 'learn';
+  if (r.name === 'methods' || r.name === 'shizheng' || r.name === 'mastery') return 'learn';
   if (['shenlun', 'favs', 'search'].indexOf(r.name) >= 0) return 'practice';
   if (['profiles', 'profile', 'data', 'settings', 'folder', 'cache'].indexOf(r.name) >= 0) return 'more';
   return 'today';
@@ -2064,6 +2376,7 @@ function tabOf(r) {
 function subTitleOf(r) {
   if (r.name === 'learn' && r.arg.indexOf('method/') === 0) return '方法论精读';
   if (r.name === 'learn' && r.arg.indexOf('guide/') === 0) return '学习资料';
+  if (r.name === 'mastery') return '精通之路';
   if (r.name === 'profiles' && r.arg === 'new') return '新建自定义档案';
   var map = {
     'practice/run': '答题', 'practice/result': '练习成绩',
@@ -2131,6 +2444,7 @@ function render() {
       else if (r.arg.indexOf('guide/') === 0) htmlLearnReader(view, 'guide', r.arg.slice(6), gen);
       else view.innerHTML = htmlLearnHub();
     } else if (r.name === 'methods') { S.learnTab = 'methods'; r.arg ? htmlLearnReader(view, 'method', r.arg, gen) : (view.innerHTML = htmlLearnHub()); }
+    else if (r.name === 'mastery') { r.arg ? htmlMasteryDetail(view, r.arg, gen) : htmlMasteryList(view, gen); }
     else if (r.name === 'shizheng') { S.learnTab = 'shizheng'; view.innerHTML = htmlLearnHub(); }
     else if (r.name === 'practice') {
       if (r.arg === 'run') htmlRun(view, gen);
@@ -2153,7 +2467,8 @@ function render() {
   }
   renderPracticeDock();
   var focusEl = S.focus && $('#' + S.focus); S.focus = null;
-  if (!(r.name === 'practice' && r.arg === 'run')) window.scrollTo(0, 0);
+  if (S._keepScroll) { S._keepScroll = false; }
+  else if (!(r.name === 'practice' && r.arg === 'run')) window.scrollTo(0, 0);
   if (focusEl) focusEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
@@ -2218,11 +2533,11 @@ function htmlToday() {
     '<div class="stat-item"><b>' + pct(st.accuracy) + '</b><span>总正确率</span></div></div></section>';
 
   h += '</div><div>';
-  /* 艾宾浩斯待复习（仅在到期 > 0 时浮出） */
+  /* FSRS 待复习（仅在到期 > 0 时浮出） */
   var srsInfo = srsSummary();
   if (srsInfo.dueIds.length) {
-    h += '<section class="card"><div class="card-head"><h3>艾宾浩斯待复习</h3><span class="tag bad num">' + srsInfo.dueIds.length + ' 题到期</span></div>' +
-      '<div class="xs muted" style="margin-bottom:10px">按 1 / 3 / 7 / 14 天间隔回炉巩固 · 排期中 ' + srsInfo.upcomingCount + ' · 已巩固 ' + srsInfo.graduatedCount + '</div>' +
+    h += '<section class="card"><div class="card-head"><h3>FSRS 待复习错题</h3><span class="tag bad num">' + srsInfo.dueIds.length + ' 题到期</span></div>' +
+      '<div class="xs muted" style="margin-bottom:10px">FSRS-5 动态计算遗忘曲线 · 排期中 ' + srsInfo.upcomingCount + ' · 已巩固 ' + srsInfo.graduatedCount + '</div>' +
       '<button class="btn tonal" data-act="srs-start">' + ico('clock', 'ico-sm') + '<span>立即复习到期错题</span></button></section>';
   }
   /* 今日一练 */
@@ -2288,21 +2603,30 @@ function htmlLearnMethods() {
       '<button class="btn small ghost auto" style="min-height:30px;padding:0 8px" data-act="ai-history-open">历史 (' + aiSessions.length + ')</button>' +
       '</div>')
     : '';
+  var activeMp = masteryPaths.find(function (m) { return m && m.status !== 'done'; });
+  var mpMiniHtml = activeMp
+    ? ('<div class="mp-mini-bar">' +
+      '<button class="ai-resume-btn" data-act="nav" data-arg="mastery/' + encodeURIComponent(activeMp.id) + '">' +
+      '精通之路（' + (activeMp.stage + 1) + '/4）：' + esc(activeMp.title) + '</button>' +
+      '<button class="btn small ghost auto" style="min-height:28px;padding:0 8px" data-act="nav" data-arg="mastery">全部 (' + masteryPaths.length + ')</button></div>')
+    : '';
   var h = '<section class="ai-hub-card"><div class="row-wrap" style="gap:8px">' +
     '<h3 class="grow">' + ico('spark', 'ico-sm') + ' AI 伴学助教</h3>' +
+    '<button class="btn small ghost auto" style="min-height:30px;padding:0 8px" data-act="mem-open">记忆画像</button>' +
     (hasKey
       ? '<span class="tag ok">' + esc(aiCfg.model || '已就绪') + '</span>'
       : '<button class="btn small tonal auto" data-act="ai-go-settings-direct">未配 Key · 去设置</button>') +
     '</div>' +
-    '<div class="xs muted" style="margin-top:4px">不用硬啃密密麻麻的蒸馏原笔记：先问 AI 讲透、抽测再刷 5 题。</div>' +
+    '<div class="xs muted" style="margin-top:4px">不用硬啃密密麻麻的蒸馏原笔记：先问 AI 讲透、抽测再刷 5 题（自动注入个人学习记忆）。</div>' +
     '<form class="ai-hub-form" id="learn-ai-form">' +
     '<input type="text" id="learn-ai-inp" placeholder="问 AI 任意考点，如：两期比重差怎么秒判？">' +
     '<button type="submit" class="btn small primary auto">提问</button></form>' +
     '<div class="ai-hub-actions">' +
     '<button class="btn small learn auto" data-act="learn-ai-next" data-arg="teach">' + ico('spark', 'ico-sm') + '<span>AI 带我学下一节</span></button>' +
-    '<button class="btn small tonal auto" data-act="learn-ai-next" data-arg="quiz">AI 随机抽测 1 题</button>' +
-    '<button class="btn small auto" data-act="learn-ai-plan">AI 定制今日计划</button>' +
-    '</div>' + resumeHtml + '</section>';
+    '<button class="btn small tonal auto" data-act="nav" data-arg="mastery">精通之路</button>' +
+    '<button class="btn small auto" data-act="learn-ai-next" data-arg="quiz">随机抽测</button>' +
+    '<button class="btn small auto" data-act="learn-ai-plan">今日计划</button>' +
+    '</div>' + mpMiniHtml + resumeHtml + '</section>';
   if (core.length) {
     var done = core.filter(function (x) {
       var pr = methodLessonProgress(x.method, readSet);
@@ -2373,8 +2697,9 @@ function htmlLearnFlashcards() {
   var today = todayStr(), due = fcDueCards(), banksList = ['全部'];
   flashcards.forEach(function (c) { var b = c.bank || '通用'; if (banksList.indexOf(b) < 0) banksList.push(b); });
   var h = '<section class="card"><div class="row-wrap" style="gap:10px"><div class="grow" style="min-width:160px"><strong class="small">共 <span class="num">' + flashcards.length + '</span> 张闪卡 · 今日到期 <span class="num">' + due.length + '</span> 张</strong>' +
-    '<div class="xs muted" style="margin-top:3px">按 1 / 3 / 7 / 14 天间隔巩固高频口诀与避坑点</div></div>' +
+    '<div class="xs muted" style="margin-top:3px">FSRS-5 科学间隔曲线（按你的记忆稳定性动态排期，可导出 Anki）</div></div>' +
     (due.length && !S.fcReviewIds ? '<button class="btn small learn auto" data-act="fc-start-review">开始翻牌复习</button>' : '') +
+    (flashcards.length ? '<button class="btn small auto" data-act="fc-export-anki">导出 Anki</button>' : '') +
     '<button class="btn small tonal auto" data-act="fc-new">+ 手动记一卡</button></div></section>';
 
   if (S.fcReviewIds) {
@@ -2384,17 +2709,21 @@ function htmlLearnFlashcards() {
       h += '<section class="card"><div class="empty"><strong>本轮复习完成</strong>今日到期闪卡已全部过完。<div style="margin-top:12px"><button class="btn small primary auto" data-act="fc-exit-review">返回闪卡列表</button></div></div></section>';
       return h;
     }
+    var pv = fsrsPreview(card, today);
+    var ret = fsrsRetention(card, today);
     h += '<section class="fc-card"><div class="row-wrap"><span class="tag learn">' + esc(card.bank || '通用') + '</span>' +
       (card.methodId ? '<span class="xs muted">' + esc(card.methodId) + '</span>' : '') +
+      (ret != null ? '<span class="xs muted num">记忆留存约 ' + ret + '%</span>' : '') +
       '<span class="grow"></span><span class="xs muted num">' + (S.fcReviewIdx + 1) + ' / ' + S.fcReviewIds.length + '</span>' +
       '<button class="btn small ghost auto" data-act="fc-exit-review">退出</button></div>' +
       '<div class="fc-face">' + esc(card.front) + '</div>' +
       (S.fcFlipped
         ? '<div class="fc-back">' + esc(card.back) + '</div>' +
           '<div class="fc-rate-row">' +
-          '<button class="btn small bad" data-act="fc-rate" data-arg="again">忘了 · 1天</button>' +
-          '<button class="btn small tonal" data-act="fc-rate" data-arg="hard">模糊 · 3天</button>' +
-          '<button class="btn small ok" data-act="fc-rate" data-arg="good">记牢了</button></div>'
+          '<button class="btn small bad" data-act="fc-rate" data-arg="again">忘了 · ' + pv[1] + '天</button>' +
+          '<button class="btn small tonal" data-act="fc-rate" data-arg="hard">模糊 · ' + pv[2] + '天</button>' +
+          '<button class="btn small ok" data-act="fc-rate" data-arg="good">记牢 · ' + pv[3] + '天</button>' +
+          '<button class="btn small learn" data-act="fc-rate" data-arg="easy">秒杀 · ' + pv[4] + '天</button></div>'
         : '<button class="btn primary" data-act="fc-flip">显示答案</button>') +
       '</section>';
     return h;
@@ -2409,8 +2738,10 @@ function htmlLearnFlashcards() {
   }).join('') + '</div>';
   shown.forEach(function (c) {
     var isDue = !c.nextDate || c.nextDate <= today;
+    var stab = (typeof c.s === 'number' && c.s >= 1) ? ('稳定 ' + Math.round(c.s) + ' 天') : '';
     h += '<div class="fc-list-item"><div class="row-wrap" style="gap:6px;margin-bottom:6px"><span class="tag learn">' + esc(c.bank || '通用') + '</span>' +
       '<span class="tag ' + (isDue ? 'amber' : 'ok') + ' num">' + (isDue ? '今日待复习' : ('下次 ' + c.nextDate)) + '</span>' +
+      (stab ? '<span class="xs muted num">' + esc(stab) + '</span>' : '') +
       (c.methodId ? '<span class="xs muted">' + esc(c.methodId) + '</span>' : '') +
       '<span class="grow"></span><button class="btn small ghost auto" data-act="fc-del" data-arg="' + esc(c.id) + '">删除</button></div>' +
       '<details class="coll" style="margin:0"><summary style="background:var(--bg)">' + esc(c.front) + '</summary><div class="coll-body small">' + esc(c.back) + '</div></details></div>';
@@ -2553,6 +2884,7 @@ function htmlLearnReader(view, kind, id, gen) {
             '<div class="lesson-ai-btns">' +
             '<button class="btn small learn auto" data-act="lesson-ai-teach" data-sec="' + c.idx + '">' + ico('spark', 'ico-sm') + '<span>AI 3分钟白话导学</span></button>' +
             '<button class="btn small tonal auto" data-act="lesson-ai-quiz" data-sec="' + c.idx + '">AI 苏格拉底抽测</button>' +
+            '<button class="btn small auto" data-act="lesson-mastery" data-sec="' + c.idx + '">精通之路</button>' +
             '<button class="btn small auto" data-act="lesson-ai-cards" data-sec="' + c.idx + '">生成闪卡</button>' +
             (canDrill ? '<button class="btn small primary auto" data-act="weak-drill" data-bank="' + esc(bank) + '" data-topic="' + esc(c.topic || '') + '" data-count="5">' + esc(drillLabel) + '</button>' : '') +
             (bank === '申论' ? '<button class="btn small primary auto" data-act="nav" data-arg="shenlun">去写申论</button>' : '') +
@@ -2646,14 +2978,14 @@ function htmlPractice() {
     '<label class="check"><input type="checkbox" id="topic-noimg">不含图片题</label>' +
     '<button class="btn primary" data-act="topic-start">开始专项练习</button></section>';
   h += '</div><div>';
-  h += '<section class="card" id="sec-wrong"><div class="card-head"><h3>错题重练与艾宾浩斯复习</h3><span class="tag ' + (srsInfo.dueIds.length ? 'bad' : wrongIds.length ? 'amber' : 'ok') + ' num">' + (srsInfo.dueIds.length ? ('今日到期 ' + srsInfo.dueIds.length) : (wrongIds.length + ' 道')) + '</span></div>' +
-    '<div class="xs muted" style="margin-bottom:10px">排期中 <span class="num">' + srsInfo.upcomingCount + '</span> 道 · 已巩固（14 天通关）<span class="num">' + srsInfo.graduatedCount + '</span> 道 · 当前错题 <span class="num">' + wrongIds.length + '</span> 道</div>' +
+  h += '<section class="card" id="sec-wrong"><div class="card-head"><h3>错题重练与 FSRS 复习</h3><span class="tag ' + (srsInfo.dueIds.length ? 'bad' : wrongIds.length ? 'amber' : 'ok') + ' num">' + (srsInfo.dueIds.length ? ('今日到期 ' + srsInfo.dueIds.length) : (wrongIds.length + ' 道')) + '</span></div>' +
+    '<div class="xs muted" style="margin-bottom:10px">排期中 <span class="num">' + srsInfo.upcomingCount + '</span> 道 · 已巩固（FSRS 稳定 ≥30 天）<span class="num">' + srsInfo.graduatedCount + '</span> 道 · 当前错题 <span class="num">' + wrongIds.length + '</span> 道</div>' +
     (srsInfo.dueIds.length || wrongIds.length
       ? '<div class="row-wrap">' +
         (srsInfo.dueIds.length ? '<button class="btn primary grow" data-act="srs-start">' + ico('clock', 'ico-sm') + '<span>今日到期复习（' + srsInfo.dueIds.length + '）</span></button>' : '') +
         (wrongIds.length ? '<button class="btn ' + (srsInfo.dueIds.length ? 'auto' : 'primary grow') + '" data-act="wrong-start">全部错题（' + wrongIds.length + '）</button>' : '') +
         '</div>'
-      : '<div class="empty"><strong>暂无错题</strong>完成练习后错题会自动按 1/3/7/14 天排期</div>') + '</section>';
+      : '<div class="empty"><strong>暂无错题</strong>完成练习后错题会自动按 FSRS-5 遗忘曲线排期</div>') + '</section>';
   h += '<section class="card"><div class="row"><div class="grow"><h3>收藏与笔记</h3><div class="xs muted">已收录 ' + fc + ' 道好题 / 笔记，支持按库筛选与重练</div></div><button class="btn small tonal auto" data-act="nav" data-arg="favs">' + ico('star', 'ico-sm') + '<span>查看</span></button></div></section>';
   h += '<section class="card" id="sec-shenlun-entry"><div class="row"><div class="grow"><h3>申论写作台</h3><div class="xs muted">桌面左右分栏看材料写正文，支持一键复制给 AI 按标准批改</div></div><button class="btn small learn auto" data-act="nav" data-arg="shenlun">进入</button></div></section>';
   h += '<section class="card" id="sec-mock"><h3>整卷模考（按当前档案置顶推荐卷）</h3>';
@@ -2768,7 +3100,7 @@ function startWrong(ids, bankNames, labelOpt, modeOpt) {
 function startSrsReview() {
   var due = srsSummary().dueIds.slice(0, 25);
   if (!due.length) { toast('今日没有到期的复习错题'); return; }
-  startWrong(due, Object.keys(BASE_DATA.banks), '艾宾浩斯复习 · ' + due.length + ' 题', 'srs');
+  startWrong(due, Object.keys(BASE_DATA.banks), 'FSRS 复习 · ' + due.length + ' 题', 'srs');
 }
 function startFavDrill(ids) {
   var list = (ids || []).slice(0, 30);
@@ -2938,7 +3270,7 @@ function afterStats(gen) {
       '<div class="stat-item"><b>' + st.minutes + '</b><span>用时(分)</span></div>' +
       '<div class="stat-item"><b>' + st.streak + '</b><span>连续打卡</span></div></div>' +
       (st.sessions ? '<div class="xs muted" style="margin-top:10px">' + st.sessions + ' 次练习 · 平均每题 <span class="num">' + st.avgSeconds + '</span> 秒 · 当前错题 <span class="num">' + st.wrongIds.length + '</span> 道 · 已学 <span class="num">' + learnedCount() + '</span> 项</div>' : '') +
-      (function () { var sr = srsSummary(); return (sr.dueIds.length || sr.upcomingCount || sr.graduatedCount) ? '<div class="xs muted" style="margin-top:6px">艾宾浩斯复习：今日到期 <span class="num">' + sr.dueIds.length + '</span> · 排期中 <span class="num">' + sr.upcomingCount + '</span> · 已巩固 <span class="num">' + sr.graduatedCount + '</span> · 好题收藏 <span class="num">' + favCount() + '</span></div>' : ''; })() + '</section>';
+      (function () { var sr = srsSummary(); return (sr.dueIds.length || sr.upcomingCount || sr.graduatedCount) ? '<div class="xs muted" style="margin-top:6px">FSRS 复习：今日到期 <span class="num">' + sr.dueIds.length + '</span> · 排期中 <span class="num">' + sr.upcomingCount + '</span> · 已巩固 <span class="num">' + sr.graduatedCount + '</span> · 好题收藏 <span class="num">' + favCount() + '</span></div>' : ''; })() + '</section>';
     h += '<div class="desk-grid-eq"><section class="card"><h3>按库正确率</h3>';
     var bk = Object.keys(st.byBank).sort(function (a, b) { return st.byBank[b].n - st.byBank[a].n; });
     if (!bk.length) h += '<div class="empty">还没有答题记录<div style="margin-top:10px"><button class="btn small primary auto" data-act="quick-start">先刷 5 题</button></div></div>';
@@ -2954,8 +3286,9 @@ function afterStats(gen) {
       var r = st.byTopic[k], a = r.accuracy, sp = k.split(' / '), bName = sp[0], tName = sp[1] || '', mm = methodForBank(bName);
       h += '<div class="list-item"><div class="row-wrap small"><span class="grow" style="font-weight:600">' + esc(k) + '</span><span class="muted num">' + r.c + '/' + r.n + ' · ' + pct(a) + '</span></div>' +
         '<div class="bar" style="margin:6px 0 8px"><i style="width:' + Math.round(a * 100) + '%;background:' + (a >= 0.7 ? 'var(--ok)' : a >= 0.4 ? 'var(--warn)' : 'var(--bad)') + '"></i></div>' +
-        '<div class="row">' + (mm ? '<button class="btn small learn-tonal" data-act="nav" data-arg="learn/method/' + encodeURIComponent(mm.id) + '">先看方法</button>' : '') +
-        '<button class="btn small tonal" data-act="weak-drill" data-bank="' + esc(bName) + '" data-topic="' + esc(tName) + '">练 10 题</button></div></div>';
+        '<div class="row-wrap">' + (mm ? '<button class="btn small learn-tonal auto" data-act="nav" data-arg="learn/method/' + encodeURIComponent(mm.id) + '">先看方法</button>' : '') +
+        '<button class="btn small learn auto" data-act="weak-mastery" data-bank="' + esc(bName) + '" data-topic="' + esc(tName) + '">精通之路</button>' +
+        '<button class="btn small tonal auto" data-act="weak-drill" data-bank="' + esc(bName) + '" data-topic="' + esc(tName) + '">练 10 题</button></div></div>';
     });
     h += '</section></div><section class="card"><h3>近 12 周打卡</h3>' + heatmapHtml() + '<div class="xs muted" style="margin-top:8px">浅 → 深表示当日学习次数增多</div></section>';
     body.innerHTML = h; if (note) note.textContent = '';
@@ -3118,6 +3451,7 @@ function htmlMore() {
     row('profiles', 'globe', '备考档案与多地区切换', '当前：' + esc(p ? p.shortName : '未选') + ' · 共 ' + allP.length + ' 个档案（可新建自定义）') +
     row('favs', 'star', '收藏与个人笔记', '已收藏/记笔记 ' + favCount() + ' 道题目，支持筛查重练') +
     row('search', 'search', '全库搜题', '在 3,467 道真题里按关键词组合直搜') +
+    '<button class="menu-row" data-act="mem-open"><span class="menu-ico learn">' + ico('spark') + '</span><div class="grow"><strong>个人学习记忆（L1→L3）</strong><div class="xs muted">透明查看、屏蔽或编辑 AI 记住的薄弱项与偏好</div></div>' + ico('chev', 'ico-sm') + '</button>' +
     row('cache', 'download', '离线题库与资料缓存', IS_HTTP ? '一键缓存全部文字题库与学习资料，断网照常学练' : '当前为本地文件模式，自带全量离线数据', true) +
     row('data', 'layers', '数据备份与导出', records.length + ' 条本地记录 · JSON 导入导出与可选高级连接') +
     row('settings', 'spark', 'AI 接口、更新与外观', (S.otaAvailable ? '<span class="tag learn" style="margin-right:6px">有新版</span>' : '') + (aiCfg.apiKey ? ('已配置 · ' + esc(aiCfg.model || aiCfg.provider)) : '点击配置 DeepSeek / 通义 / 智谱 等接口，解锁 AI 伴学与热更新'), true) +
@@ -3259,6 +3593,21 @@ function importBackupText(txt) {
     if (Array.isArray(parsed.flashcards)) {
       parsed.flashcards.forEach(function (fc) { if (addFlashcardItem(fc)) addedFc++; });
     }
+    if (parsed.userMemory && typeof parsed.userMemory === 'object') {
+      if (!userMemory.goalNote && parsed.userMemory.goalNote) userMemory.goalNote = String(parsed.userMemory.goalNote);
+      if (!userMemory.styleNote && parsed.userMemory.styleNote) userMemory.styleNote = String(parsed.userMemory.styleNote);
+      if (Array.isArray(parsed.userMemory.customFacts)) {
+        parsed.userMemory.customFacts.forEach(function (f) { if (f && f.text) addCustomMemoryFact(f.bank, f.text, f.source || '备份导入'); });
+      }
+      saveUserMemory();
+    }
+    if (Array.isArray(parsed.masteryPaths)) {
+      parsed.masteryPaths.forEach(function (mp) {
+        if (mp && mp.id && !masteryPaths.some(function (x) { return x && x.id === mp.id; })) masteryPaths.push(mp);
+      });
+      if (masteryPaths.length > 30) masteryPaths = masteryPaths.slice(0, 30);
+      saveMasteryPaths();
+    }
     syncSrsFromRecords();
     return '已合并：记录 +' + addedR + '，收藏 +' + addedF + '，档案 +' + addedP + (addedFc ? ('，闪卡 +' + addedFc) : '') + ((szM.addedI || szM.updatedI || szM.addedQ) ? ('，时政 +' + szM.addedI + (szM.updatedI ? ('/修' + szM.updatedI) : '') + '/' + szM.addedQ) : '');
   }
@@ -3311,8 +3660,13 @@ function getOtaPlugin() {
   return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.OtaUpdater) || null;
 }
 function cmpVer(a, b) {
-  var pa = String(a || '0').replace(/^v/i, '').split('.').map(function (x) { return parseInt(x, 10) || 0; });
-  var pb = String(b || '0').replace(/^v/i, '').split('.').map(function (x) { return parseInt(x, 10) || 0; });
+  function segs(v) {
+    return String(v || '0').trim().replace(/^v/i, '').split('.').map(function (x) {
+      var s = x.trim();
+      return /^[0-9]+$/.test(s) ? parseInt(s, 10) : 0;
+    });
+  }
+  var pa = segs(a), pb = segs(b);
   var len = Math.max(pa.length, pb.length);
   for (var i = 0; i < len; i++) {
     var da = pa[i] || 0, db = pb[i] || 0;
@@ -3387,7 +3741,7 @@ function applyOtaUpdate() {
   httpGetText(entryUrl).then(function (html) {
     if (!html || html.length < 4096 || html.indexOf('<html') < 0) throw new Error('下载内容不完整');
     setOtaStatus('info', '正在校验 SHA-256 并写入本地…');
-    return ota.applyUpdate({ html: html, version: String(m.version || ''), sha256: String(m.sha256 || '') });
+    return ota.applyUpdate({ html: html, version: String(m.version || ''), sha256: String(m.sha256 || ''), minNativeCode: Number(m.minNativeCode) || 0 });
   }).then(function () {
     S.otaBusy = false;
     toast('热更新成功，正在重载…');
@@ -3494,10 +3848,12 @@ function closeDrawer() {
 }
 function renderAiChatMessages() {
   var box = $('#ai-chat-log'); if (!box || !aiChatState) return;
+  var sess = findAiSession(aiChatState.sessionId);
+  var msgs = (sess && sess.messages) || aiChatState.messages || [];
   var job = aiActiveJobs[aiChatState.sessionId];
   var stopBtn = $('#ai-stop-btn');
   if (stopBtn) stopBtn.hidden = !job;
-  box.innerHTML = aiChatState.messages.filter(function (m) { return m.role !== 'system'; }).map(function (m, idx, arr) {
+  box.innerHTML = msgs.filter(function (m) { return m.role !== 'system'; }).map(function (m, idx, arr) {
     if (m.role === 'user') return '<div class="ai-msg user">' + esc(m.content) + '</div>';
     if (!m.content && job && idx === arr.length - 1) {
       var secs = Math.max(0, Math.floor((Date.now() - job.startedAt) / 1000));
@@ -3611,7 +3967,8 @@ function openAiChatDrawer(title, sysPrompt, initialUserPrompt, copyFallbackText,
     };
     upsertAiSession(sess);
   }
-  aiChatState = { sessionId: sess.id, messages: sess.messages, copyText: sess.copyText || '' };
+  aiChatState = { sessionId: sess.id, bank: opts.bank || '', messages: sess.messages, copyText: sess.copyText || '' };
+  var memOn = userMemory.enabled !== false;
   var chips = Array.isArray(sess.quickChips) ? sess.quickChips : [];
   var chipsHtml = chips.length ? ('<div class="ai-chips">' + chips.map(function (c) {
     return '<button type="button" class="chip" data-act="ai-chip" data-arg="' + esc(c) + '">' + esc(c) + '</button>';
@@ -3622,6 +3979,9 @@ function openAiChatDrawer(title, sysPrompt, initialUserPrompt, copyFallbackText,
     '<button class="btn small ghost auto" data-act="ai-history-open">历史</button>' +
     '<button class="btn small ghost auto" data-act="ai-copy-last">复制</button>' +
     '<button class="icon-btn" data-act="drawer-close" aria-label="关闭">' + ico('close') + '</button></div>' +
+    '<div class="ai-sub-bar"><span class="muted grow">' + (memOn ? '已注入可审计个人学习记忆' : '个人学习记忆已暂停注入') + '</span>' +
+    '<button class="btn small ghost auto" style="min-height:26px;padding:0 7px;font-size:.74rem" data-act="ai-save-memory">记入记忆</button>' +
+    '<button class="btn small ghost auto" style="min-height:26px;padding:0 7px;font-size:.74rem" data-act="mem-open">管理记忆</button></div>' +
     '<div class="drawer-body"><div class="ai-chat-log" id="ai-chat-log"></div></div>' +
     chipsHtml +
     '<form class="ai-foot" id="ai-followup-form"><input type="text" id="ai-followup-inp" placeholder="' + esc(sess.placeholder || '继续追问，例如：为什么不选 C？') + '"><button type="submit" class="btn small primary">发送</button></form></div></div>';
@@ -3635,8 +3995,9 @@ function openAiCoachDrawer(q, picked) {
   var load = mm ? ensureMethod(mm.id).catch(function () { return ''; }) : Promise.resolve('');
   load.then(function (mText) {
     var injected = mText ? buildAiMethodPrompt(mText, q.bank, q.topic) : '';
-    var sys = baseSys + (injected ? ('\n\n【参考名师方法论：' + mm.id + (q.topic ? (' / ' + q.topic) : '') + '】\n' + injected) : '');
+    var sys = withMemoryPrompt(baseSys + (injected ? ('\n\n【参考名师方法论：' + mm.id + (q.topic ? (' / ' + q.topic) : '') + '】\n' + injected) : ''), q.bank);
     openAiChatDrawer('AI 教练讲题 · ' + q.bank, sys, fallback, fallback, {
+      bank: q.bank,
       quickChips: ['为什么不选其他项？', '用大白话再讲一遍', '按这位老师路子出 1 道变式巩固题']
     });
   });
@@ -3655,8 +4016,10 @@ function openLessonAiTeachDirect(methodId, bank, card) {
     '【方法论原文：' + methodId + ' / ' + card.title + '】',
     String(card.md || '').slice(0, 3500)
   ].join('\n');
+  sys = withMemoryPrompt(sys, bank);
   var usr = '请用 3 分钟大白话给我导学这一节：「' + card.title + '」。';
   openAiChatDrawer('AI 导学 · ' + card.title, sys, usr, sys + '\n\n' + usr, {
+    bank: bank,
     quickChips: ['用更通俗的例子再讲一遍', '提炼 3 句考场速记口诀', '出 1 道小测题考考我', '和相近考点怎么区分'],
     placeholder: '有哪一步没懂？直接追问…'
   });
@@ -3678,8 +4041,10 @@ function openLessonAiQuizDirect(methodId, bank, card) {
     '【方法论原文：' + methodId + ' / ' + card.title + '】',
     String(card.md || '').slice(0, 3500)
   ].join('\n');
+  sys = withMemoryPrompt(sys, bank);
   var usr = '开始抽测这一节：「' + card.title + '」。请先出第 1 道小测题（不要给答案）。';
   openAiChatDrawer('AI 苏格拉底抽测 · ' + card.title, sys, usr, sys + '\n\n' + usr, {
+    bank: bank,
     quickChips: ['给我一点提示', '我不会，分步带我做', '换一道同考点变式题', '帮我总结刚才的盲区'],
     placeholder: '输入你的答案或思路…'
   });
@@ -3706,9 +4071,10 @@ function openLearnAiAsk(questionText) {
   var load = mm ? ensureMethod(mm.id).catch(function () { return ''; }) : Promise.resolve('');
   load.then(function (mText) {
     var injected = mText ? buildAiMethodPrompt(mText, bank, inferLessonTopic(bank, q)) : '';
-    var sys = '你是简洁耐心的公考 AI 伴学助教。请用大白话+直观小例子解答考生疑问，避免空泛套话；若涉及图形推理等视觉题，说明以真题图为主、重点讲观察顺序。' +
-      (injected ? ('\n\n【参考主力名师方法：' + mm.id + '】\n' + injected) : '');
+    var sys = withMemoryPrompt('你是简洁耐心的公考 AI 伴学助教。请用大白话+直观小例子解答考生疑问，避免空泛套话；若涉及图形推理等视觉题，说明以真题图为主、重点讲观察顺序。' +
+      (injected ? ('\n\n【参考主力名师方法：' + mm.id + '】\n' + injected) : ''), bank);
     openAiChatDrawer('AI 伴学答疑' + (bank ? (' · ' + bank) : ''), sys, q, q, {
+      bank: bank,
       quickChips: ['举个直观例子', '考我 1 道小测题', '总结 3 句考场口诀', '容易踩什么坑'],
       placeholder: '继续追问…'
     });
@@ -3758,7 +4124,7 @@ function openLearnAiDailyPlan() {
     '各科刷题表现：' + weakLines,
     '待复习到期：艾宾浩斯错题 ' + srsDue + ' 道，考点闪卡 ' + fcDue + ' 张'
   ].join('\n');
-  var sys = '你是务实高效的公考学习规划教练。请根据考生的真实进度数据，制定一份「今天直接照着做」的 30–50 分钟精准学练清单（1.学哪节微课；2.练什么专项/几题；3.怎么复习到期错题与闪卡；4.避开什么低效坑），控制在 280 字以内，条理清晰。';
+  var sys = withMemoryPrompt('你是务实高效的公考学习规划教练。请根据考生的真实进度数据，制定一份「今天直接照着做」的 30–50 分钟精准学练清单（1.学哪节微课；2.练什么专项/几题；3.怎么复习到期错题与闪卡；4.避开什么低效坑），控制在 280 字以内，条理清晰。', '');
   var usr = '请帮我定制今天的学习计划：\n' + summary;
   openAiChatDrawer('AI 今日学练计划', sys, usr, usr, {
     quickChips: ['我今天只有 20 分钟怎么压缩', '帮我讲讲最薄弱科怎么提分', '这周怎么安排申论时间'],
@@ -3776,8 +4142,10 @@ function openGuideAiTeach() {
     '【资料原文：' + g.title + '】',
     String(g.text || '').slice(0, 3500)
   ].join('\n');
+  sys = withMemoryPrompt(sys, g.bank || '');
   var usr = '请精讲这份资料的核心要点：「' + g.title + '」。';
   openAiChatDrawer('AI 精讲 · ' + g.title, sys, usr, usr, {
+    bank: g.bank || '',
     quickChips: ['提炼 3 条必背要点', '举个考场套用示范', '出 1 道小测题考我'],
     placeholder: '继续追问这份资料…'
   });
@@ -3790,8 +4158,10 @@ function openGuideAiQuiz() {
     '【资料原文：' + g.title + '】',
     String(g.text || '').slice(0, 3500)
   ].join('\n');
+  sys = withMemoryPrompt(sys, g.bank || '');
   var usr = '请依据「' + g.title + '」抽测我 1 题（不要给答案）。';
   openAiChatDrawer('AI 抽测 · ' + g.title, sys, usr, usr, {
+    bank: g.bank || '',
     quickChips: ['给我一点提示', '我不会，讲给我听', '再出一题'],
     placeholder: '输入你的答案…'
   });
@@ -3805,16 +4175,18 @@ function openShizhengAi(key, mode) {
   if (!it) { toast('未找到该条时政'); return; }
   var doc = ['标题：' + (it.title || ''), '日期：' + (it.date || '') + ' · 来源：' + (it.source || ''), '摘要：' + (it.summary || ''), (it.points || []).length ? ('要点：' + it.points.join('；')) : ''].filter(Boolean).join('\n');
   if (mode === 'quiz') {
-    var qSys = '你是严谨的公考时政命题老师。只能依据下方给定原文命制 1 道四选一单选题（A/B/C/D），绝不编造原文没有的数字或事实，也绝不能在第一条消息里公布答案或解析；等用户作答后再判对错并讲解。\n\n【时政原文】\n' + doc;
+    var qSys = withMemoryPrompt('你是严谨的公考时政命题老师。只能依据下方给定原文命制 1 道四选一单选题（A/B/C/D），绝不编造原文没有的数字或事实，也绝不能在第一条消息里公布答案或解析；等用户作答后再判对错并讲解。\n\n【时政原文】\n' + doc, '时政');
     var qUsr = '请基于这条时政出 1 道单选题考我（不要剧透答案）。';
     openAiChatDrawer('AI 时政出题', qSys, qUsr, doc, {
+      bank: '时政',
       quickChips: ['给我一点提示', '直接公布答案和解析', '再出 1 道变式题'],
       placeholder: '输入选项 A/B/C/D…'
     });
   } else {
-    var eSys = '你是严谨的公考时政与申论教练。只能基于下方给定原文，严禁编造外部数字或链接。请按三段简洁拆解：1.行测政治/常识可能怎么考（抓数字/时间/核心提法）；2.申论小题/大作文怎么化用成论据或对策；3.1个常见命题干扰项坑点。\n\n【时政原文】\n' + doc;
+    var eSys = withMemoryPrompt('你是严谨的公考时政与申论教练。只能基于下方给定原文，严禁编造外部数字或链接。请按三段简洁拆解：1.行测政治/常识可能怎么考（抓数字/时间/核心提法）；2.申论小题/大作文怎么化用成论据或对策；3.1个常见命题干扰项坑点。\n\n【时政原文】\n' + doc, '时政');
     var eUsr = '请帮我拆解这条时政的公考考点：「' + (it.title || '') + '」。';
     openAiChatDrawer('AI 时政拆考点', eSys, eUsr, doc, {
+      bank: '时政',
       quickChips: ['给 1 句申论高分金句化用', '现场出 1 道单选题考我', '帮我提炼 1 张记忆口诀卡'],
       placeholder: '追问这条时政怎么考…'
     });
@@ -3928,9 +4300,212 @@ function runLessonFlashcardAi() {
 function openAiShenlunDrawer(q, essayText) {
   var fallback = '请按 `shenlun/04-批改标准.md` 批改以下申论作答（' + q.topic + '）：\n题目：' + BaseCore.stripImages(q.stem).trim() + '\n要求：' + (q.requirements || '') + '\n字数参考：' + (q.wordLimit || '不限') + '\n\n【我的作答】\n' + (essayText || '（空）') + '\n\n请输出：1.总分与各维度得分；2.漏点/错位清单；3.关键段修改前/后示范；4.一句话诊断最要命的问题。';
   ensureGuide('shenlun-rubric').catch(function () { return ''; }).then(function (rubric) {
-    var sys = '你是严谨的申论阅卷与批改教练。' + (rubric ? ('\n\n【批改标准】\n' + rubric.slice(0, 3500)) : '');
-    openAiChatDrawer('AI 申论批改 · ' + (q.topic || ''), sys, fallback, fallback);
+    var sys = withMemoryPrompt('你是严谨的申论阅卷与批改教练。' + (rubric ? ('\n\n【批改标准】\n' + rubric.slice(0, 3500)) : ''), '申论');
+    openAiChatDrawer('AI 申论批改 · ' + (q.topic || ''), sys, fallback, fallback, { bank: '申论' });
   });
+}
+/* ---- 可审计三层记忆弹窗 & 精通之路页面 ---- */
+function openMemoryModal() {
+  var mem = computeAuditableMemory();
+  var bankOpts = ['通用', '资料', '言语', '判断', '数量', '申论', '政治', '常识', '时政'];
+  var m = $('#modal-root');
+  var customHtml = mem.l3.customFacts.length
+    ? mem.l3.customFacts.map(function (f) {
+      return '<div class="mem-fact"><div class="mem-fact-body"><span class="tag learn" style="margin-right:5px">' + esc(f.bank) + '</span>' + esc(f.text) +
+        '<div class="mem-fact-ev">来源：' + esc(f.source || '手动记录') + '</div></div>' +
+        '<button class="btn small ghost auto" data-act="mem-del-fact" data-arg="' + esc(f.id) + '">删除</button></div>';
+    }).join('')
+    : '<div class="xs muted" style="padding:4px 0">还没有手写/沉淀记忆。点击添加或在 AI 对话/精通之路里一键记入。</div>';
+  var l2Html = mem.l2.length
+    ? mem.l2.map(function (x) {
+      return '<div class="mem-fact' + (x.muted ? ' muted-fact' : '') + '"><div class="mem-fact-body"><span class="tag" style="margin-right:5px">' + esc(x.bank) + '</span>' + esc(x.label) +
+        '<div class="mem-fact-ev">' + esc(x.evidence) + (x.muted ? ' · 已屏蔽，不再注入' : '') + '</div></div>' +
+        '<button class="btn small ghost auto" data-act="mem-toggle-mute" data-arg="' + esc(x.key) + '">' + (x.muted ? '恢复' : '屏蔽') + '</button></div>';
+    }).join('')
+    : '<div class="xs muted" style="padding:4px 0">暂无自动提炼事实。刷几道题或写笔记后会自动汇总在此。</div>';
+  m.innerHTML = '<div class="modal-mask" data-act="modal-mask"><div class="modal-box" role="dialog" aria-modal="true" style="max-width:540px">' +
+    '<div class="row" style="margin-bottom:8px"><h3 style="margin:0" class="grow">个人学习记忆（L1→L3 可审计）</h3><button class="icon-btn" data-act="modal-close" aria-label="关闭">' + ico('close') + '</button></div>' +
+    '<label class="check" style="margin-bottom:10px"><input type="checkbox" data-field="memEnabled"' + (userMemory.enabled !== false ? ' checked' : '') + '>自动注入每次 AI 导学/讲题/计划（纯本地，不上传第三方库）</label>' +
+    '<div class="mem-layer"><h4><span class="tag learn">L3</span> 综合画像与教学偏好</h4>' +
+    '<div class="xs muted" style="margin-bottom:8px">' + esc(mem.l3.profileName) + ' · ' + esc(mem.l3.countdownText) + ' · 重点关注：' + esc(mem.l3.topFocus) + '</div>' +
+    '<label class="field"><span>备考目标 / 时间约束</span><input type="text" id="mem-goal-inp" value="' + esc(mem.l3.goalNote) + '" placeholder="如：每天晚上 1 小时，冲刺行测 70+"></label>' +
+    '<label class="field"><span>AI 讲解偏好</span><input type="text" id="mem-style-inp" value="' + esc(mem.l3.styleNote) + '" placeholder="如：先给口诀再举生活例子，别堆术语"></label>' +
+    '<button class="btn small primary auto" data-act="mem-save-prefs">保存画像偏好</button></div>' +
+    '<div class="mem-layer"><h4><span class="tag ok">手写</span> 自定义记忆条（' + mem.l3.customFacts.length + '）</h4>' +
+    '<div class="row-wrap" style="margin-bottom:8px;gap:6px"><select id="mem-fact-bank" style="width:88px;min-height:36px">' + bankOpts.map(function (b) { return '<option value="' + b + '">' + b + '</option>'; }).join('') + '</select>' +
+    '<input type="text" id="mem-fact-inp" placeholder="如：两期比重差总把 a 和 b 读反" style="flex:1;min-width:140px;min-height:36px">' +
+    '<button class="btn small learn auto" data-act="mem-add-fact">添加</button></div>' + customHtml + '</div>' +
+    '<div class="mem-layer"><h4><span class="tag amber">L2</span> 自动提炼薄弱事实（含证据，' + mem.l2.length + '）</h4>' + l2Html + '</div>' +
+    '<div class="xs muted">L1 原始依据：累计答题 ' + mem.l1.answered + ' · 近 7 天练习 ' + mem.l1.sessions7d + ' 次 · 错题 ' + mem.l1.wrongCount + '（到期 ' + mem.l1.srsDue + '） · 已学微课 ' + mem.l1.learnedCount + ' · 闪卡 ' + mem.l1.flashcardCount + ' · 已精通 ' + mem.l1.masteryDoneCount + '</div>' +
+    '</div></div>';
+  m.hidden = false;
+}
+function htmlMasteryList(view) {
+  var core = coreMethodsForProfile(profile());
+  var doing = masteryPaths.filter(function (m) { return m && m.status !== 'done'; });
+  var done = masteryPaths.filter(function (m) { return m && m.status === 'done'; });
+  var h = '<div class="page-head"><div><h1>精通之路</h1><div class="sub">摸底诊断 → 锚定微课精讲 → 真实 3 题靶向自测 → 错因沉淀闪卡与记忆</div></div>' +
+    '<button class="btn small learn auto" data-act="mp-auto-start">' + ico('spark', 'ico-sm') + '<span>智能推荐攻克点</span></button></div>';
+  if (doing.length) {
+    h += '<section class="card"><h3>进行中（' + doing.length + '）</h3>' + doing.map(function (mp) {
+      return '<div class="list-item"><div class="row-wrap" style="gap:8px"><button class="grow" style="text-align:left;min-width:160px" data-act="nav" data-arg="mastery/' + encodeURIComponent(mp.id) + '">' +
+        '<div class="row-wrap" style="gap:6px"><span class="tag learn num">第 ' + (mp.stage + 1) + '/4 步</span><strong class="small">' + esc(mp.title) + '</strong></div>' +
+        '<div class="xs muted" style="margin-top:3px">' + esc(mp.bank + (mp.methodId ? (' · ' + mp.methodId) : '') + (mp.diagLevel ? (' · ' + mp.diagLevel) : '')) + '</div></button>' +
+        '<button class="btn small ghost auto" data-act="mp-del" data-arg="' + esc(mp.id) + '">移除</button></div></div>';
+    }).join('') + '</section>';
+  }
+  if (done.length) {
+    h += '<section class="card"><h3>已精通（' + done.length + '）</h3>' + done.map(function (mp) {
+      return '<div class="list-item"><div class="row-wrap" style="gap:8px"><button class="grow" style="text-align:left;min-width:160px" data-act="nav" data-arg="mastery/' + encodeURIComponent(mp.id) + '">' +
+        '<div class="row-wrap" style="gap:6px"><span class="tag ok">已精通</span><strong class="small">' + esc(mp.title) + '</strong>' +
+        (mp.quizScore ? '<span class="xs muted num">自测 ' + mp.quizScore.c + '/' + mp.quizScore.n + '</span>' : '') + '</div>' +
+        (mp.takeaway ? '<div class="xs muted" style="margin-top:3px">' + esc(mp.takeaway.slice(0, 56)) + '</div>' : '') + '</button>' +
+        '<button class="btn small ghost auto" data-act="mp-del" data-arg="' + esc(mp.id) + '">删除</button></div></div>';
+    }).join('') + '</section>';
+  }
+  if (!doing.length && !done.length) {
+    h += '<section class="bento-learn"><h3>还没有精通任务</h3><div class="small muted" style="margin:6px 0 12px">告别零散聊天：选定 1 个高频考点，用 4 步把「听懂 → 做对 → 记住」一次走通。</div><button class="btn learn auto" data-act="mp-auto-start">按我的进度智能开启第 1 条</button></section>';
+  }
+  if (core.length) {
+    h += '<section class="card"><h3>从主力名师微课快速开启</h3><div class="path-grid">';
+    core.forEach(function (x) {
+      var ls = (x.method.lessons || []).filter(function (l) { return l.group === 'topic'; }).slice(0, 2);
+      if (!ls.length && (x.method.lessons || []).length) ls = [x.method.lessons[0]];
+      ls.forEach(function (l) {
+        h += '<div class="path-card"><div class="path-card-main"><div class="path-card-meta"><span class="tag learn">' + esc(x.bank) + '</span><strong class="small">' + esc(l.title) + '</strong></div>' +
+          '<div class="path-card-sub">' + esc(x.method.id + (l.topic ? (' · ' + l.topic) : '') + ' · 约 ' + l.mins + ' 分钟') + '</div></div>' +
+          '<button class="btn small tonal auto" data-act="mp-start-lesson" data-bank="' + esc(x.bank) + '" data-topic="' + esc(l.topic || '') + '" data-method="' + esc(x.method.id) + '" data-sec="' + l.idx + '" data-title="' + esc(x.bank + ' · ' + l.title) + '">开启</button></div>';
+      });
+    });
+    h += '</div></section>';
+  }
+  view.innerHTML = h;
+}
+function mpSelectQuizIds(mp) {
+  var pool = (banks[mp.bank] || []).slice();
+  if (!pool.length) return [];
+  var st = BaseCore.stats(records, null, {}), wrongSet = new Set(st.wrongIds || []);
+  var match = mp.topic ? pool.filter(function (q) { return q.topic === mp.topic; }) : pool;
+  if (match.length < 3) match = pool;
+  var prefer = match.filter(function (q) { return !q.material && wrongSet.has(q.id); })
+    .concat(match.filter(function (q) { return !q.material && !wrongSet.has(q.id); }))
+    .concat(match.filter(function (q) { return q.material; }));
+  var chosen = [], seen = {};
+  BaseCore.shuffle(prefer.slice(0, 18), mp.id + '|' + Date.now()).forEach(function (q) {
+    if (chosen.length < 3 && q && !seen[q.id]) { seen[q.id] = 1; chosen.push(q.id); }
+  });
+  return chosen;
+}
+function htmlMasteryDetail(view, id, gen) {
+  var mp = findMasteryPath(id);
+  if (!mp) { view.innerHTML = '<section class="card"><div class="empty"><strong>找不到该精通任务</strong><button class="btn small primary auto" data-act="nav" data-arg="mastery">返回列表</button></div></section>'; return; }
+  var steps = ['1 诊断', '2 精讲', '3 自测', '4 沉淀'];
+  var head = '<div class="page-head"><div><h1>' + esc(mp.title) + '</h1><div class="sub">' + esc([mp.bank, mp.methodId || '通用方法', mp.topic || ''].filter(Boolean).join(' · ')) + '</div></div>' +
+    (mp.status === 'done' ? '<span class="tag ok">已精通</span>' : '<span class="tag learn num">第 ' + (mp.stage + 1) + ' / 4 步</span>') + '</div>' +
+    '<div class="mp-stepper">' + steps.map(function (lb, i) {
+      var cls = i < mp.stage || mp.status === 'done' ? 'done' : (i === mp.stage ? 'cur' : '');
+      return '<button class="mp-step ' + cls + '" data-act="mp-goto-stage" data-mp="' + esc(mp.id) + '" data-stage="' + i + '">' + lb + '</button>';
+    }).join('') + '</div>';
+
+  if (mp.stage === 0) {
+    view.innerHTML = head + '<section class="card"><h3>第一步：摸底诊断你现在的掌握度</h3>' +
+      '<div class="small muted">选一个最贴近的状态，AI 与后续练习会按此匹配节奏；也可以先让 AI 摸底 2 题。</div>' +
+      '<div class="mp-diag-grid">' +
+      '<button class="btn tonal" data-act="mp-set-diag" data-mp="' + esc(mp.id) + '" data-level="完全没思路">完全没思路</button>' +
+      '<button class="btn" data-act="mp-set-diag" data-mp="' + esc(mp.id) + '" data-level="偶尔踩坑">偶尔踩坑</button>' +
+      '<button class="btn learn-tonal" data-act="mp-set-diag" data-mp="' + esc(mp.id) + '" data-level="想提速保准">想提速保准</button></div>' +
+      '<button class="btn small learn auto" data-act="mp-ai-diag" data-mp="' + esc(mp.id) + '">' + ico('spark', 'ico-sm') + '<span>先让 AI 帮我做 2 题摸底</span></button></section>';
+    return;
+  }
+
+  if (mp.stage === 1) {
+    view.innerHTML = head + '<section class="card" id="mp-stage1-box"><div class="empty">正在载入锚定微课…</div></section>';
+    var loadM = mp.methodId ? ensureMethod(mp.methodId).catch(function () { return ''; }) : Promise.resolve('');
+    loadM.then(function (txt) {
+      if (gen !== S.gen) return;
+      var box = $('#mp-stage1-box'); if (!box) return;
+      var parsed = txt ? parseMethodMicroLessons(txt, mp.bank) : { cards: [] };
+      var card = (mp.lessonIdx != null) ? parsed.cards.find(function (c) { return c.idx === mp.lessonIdx; }) : null;
+      if (!card && mp.topic) card = parsed.cards.find(function (c) { return c.topic === mp.topic; });
+      if (!card) card = parsed.cards.find(function (c) { return c.group === 'topic'; }) || parsed.cards[0] || null;
+      S._mpCurCard = card;
+      box.innerHTML = '<h3>第二步：锚定微课精讲' + (mp.diagLevel ? (' <span class="tag">' + esc(mp.diagLevel) + '</span>') : '') + '</h3>' +
+        (card
+          ? '<div class="lesson-ai-bar"><div class="lesson-ai-tip">锚定「' + esc(mp.methodId) + ' / ' + esc(card.title) + '」（约 ' + card.mins + ' 分钟），先听白话导学再进 3 题自测：</div>' +
+            '<div class="lesson-ai-btns">' +
+            '<button class="btn small learn auto" data-act="mp-ai-teach" data-mp="' + esc(mp.id) + '">' + ico('spark', 'ico-sm') + '<span>AI 3分钟白话导学</span></button>' +
+            '<button class="btn small tonal auto" data-act="mp-ai-quiz" data-mp="' + esc(mp.id) + '">AI 苏格拉底抽测</button></div></div>' +
+            '<details class="coll lesson-raw" open><summary>参考原蒸馏笔记（' + esc(card.title) + '）</summary><div class="coll-body md">' + mdToHtml(card.md) + '</div></details>'
+          : '<div class="xs muted" style="margin-bottom:10px">当前考点暂无绑定单节微课，可直接让 AI 针对「' + esc(mp.title) + '」做 3 分钟精讲。</div>' +
+            '<button class="btn small learn auto" data-act="mp-ai-teach" data-mp="' + esc(mp.id) + '">' + ico('spark', 'ico-sm') + '<span>AI 精讲这个考点</span></button>') +
+        '<div class="row-wrap" style="margin-top:14px"><button class="btn primary grow" data-act="mp-goto-quiz" data-mp="' + esc(mp.id) + '">已理解，进入 3 题靶向自测 →</button></div>';
+    });
+    return;
+  }
+
+  if (mp.stage === 2) {
+    var isObj = mp.bank !== '申论' && !!BASE_DATA.banks[mp.bank];
+    if (!isObj) {
+      view.innerHTML = head + '<section class="card"><h3>第三步：申论实战自测</h3>' +
+        '<div class="small muted" style="margin-bottom:12px">主观题建议结合写作台练习，或让 AI 现场出一道概括/对策小练习。</div>' +
+        '<div class="row-wrap"><button class="btn small learn auto" data-act="mp-ai-variant" data-mp="' + esc(mp.id) + '">' + ico('spark', 'ico-sm') + '<span>AI 出 1 道小测题</span></button>' +
+        '<button class="btn small tonal auto" data-act="nav" data-arg="shenlun">打开申论写作台</button>' +
+        '<button class="btn small primary auto" data-act="mp-finish-quiz" data-mp="' + esc(mp.id) + '">进入错因沉淀 →</button></div></section>';
+      return;
+    }
+    view.innerHTML = head + '<section class="card" id="mp-stage2-box"><div class="empty">正在匹配 3 道真实题库题目…</div></section>';
+    ensureBanks([mp.bank]).then(function () {
+      if (gen !== S.gen) return;
+      var box = $('#mp-stage2-box'); if (!box) return;
+      if (!Array.isArray(mp.quizIds) || !mp.quizIds.length) {
+        mp.quizIds = mpSelectQuizIds(mp);
+        mp.quizAnswers = {};
+        saveMasteryPaths();
+      }
+      var qs = mp.quizIds.map(qById).filter(Boolean);
+      if (!qs.length) {
+        box.innerHTML = '<h3>第三步：靶向自测</h3><div class="empty">暂无匹配题目，可让 AI 现场出题。</div>' +
+          '<div class="row-wrap"><button class="btn small learn auto" data-act="mp-ai-variant" data-mp="' + esc(mp.id) + '">AI 出 1 道变式题</button><button class="btn small primary auto" data-act="mp-finish-quiz" data-mp="' + esc(mp.id) + '">进入沉淀 →</button></div>';
+        return;
+      }
+      var html = '<div class="row-wrap" style="margin-bottom:10px"><h3 class="grow" style="margin:0">第三步：真实题库 3 题靶向自测</h3>' +
+        '<button class="btn small auto" data-act="mp-reseed-quiz" data-mp="' + esc(mp.id) + '">换一组</button>' +
+        '<button class="btn small learn-tonal auto" data-act="mp-ai-variant" data-mp="' + esc(mp.id) + '">AI 出变式</button></div>';
+      qs.forEach(function (q, qi) {
+        var pk = (mp.quizAnswers || {})[q.id] || '';
+        var revealed = !!pk;
+        var ok = revealed && BaseCore.isCorrect(q, pk);
+        var correctSet = String(q.answer || '').toUpperCase().split('');
+        html += '<div class="mp-quiz-card"><div class="row-wrap xs muted" style="margin-bottom:6px"><strong style="color:var(--text)">第 ' + (qi + 1) + ' 题</strong><span>' + esc(q.topic || q.bank) + '</span></div>' +
+          (q.material ? '<details class="coll" style="margin-bottom:8px"><summary>查看材料</summary><div class="coll-body md">' + richToHtml(q.material) + '</div></details>' : '') +
+          '<div class="q-stem">' + richToHtml(q.stem) + '</div>' +
+          (q.options || []).map(function (opt, oi) {
+            var L = BaseCore.letter(oi), cls = 'opt';
+            if (revealed) { if (correctSet.indexOf(L) >= 0) cls += ' right'; else if (pk.indexOf(L) >= 0) cls += ' wrong'; }
+            return '<button class="' + cls + '"' + (revealed ? ' disabled' : '') + ' data-act="mp-pick" data-mp="' + esc(mp.id) + '" data-qid="' + esc(q.id) + '" data-opt="' + L + '"><span class="letter">' + L + '</span><span class="grow">' + richToHtml(opt) + '</span></button>';
+          }).join('') +
+          (revealed ? ('<div class="exp' + (ok ? '' : ' bad') + '"><div class="exp-title">' + (ok ? '答对了' : '答错了') + ' · 答案 ' + esc(q.answer || '—') + '</div><div class="md">' + richToHtml(q.explanation || '（无解析）') + '</div>' +
+            '<div style="margin-top:8px"><button class="btn small primary auto" data-act="mp-q-ai" data-mp="' + esc(mp.id) + '" data-qid="' + esc(q.id) + '">' + ico('spark', 'ico-sm') + '<span>AI 讲这题</span></button></div></div>') : '') +
+          '</div>';
+      });
+      var ansCnt = qs.filter(function (q) { return !!(mp.quizAnswers || {})[q.id]; }).length;
+      html += '<button class="btn primary" data-act="mp-finish-quiz" data-mp="' + esc(mp.id) + '">提交自测（已答 ' + ansCnt + '/' + qs.length + '）并进入沉淀 →</button>';
+      box.innerHTML = html;
+    });
+    return;
+  }
+
+  // Stage 3: 沉淀闪卡与个人记忆
+  var scoreTxt = mp.quizScore ? ('自测得分 ' + mp.quizScore.c + '/' + mp.quizScore.n) : '已完成前面环节';
+  view.innerHTML = head + '<section class="card"><h3>第四步：沉淀闪卡与个人记忆（闭环收尾）</h3>' +
+    '<div class="well small" style="margin-bottom:10px"><strong>' + esc(scoreTxt) + '</strong> · 把本节最重要的口诀或踩坑点写下来，一键存入 FSRS 闪卡本和 L3 个人学习记忆，下次 AI 辅导会自动针对性提醒你。</div>' +
+    '<label class="field"><span>我的核心口诀 / 错因总结</span><textarea id="mp-takeaway-ta" data-field="mpTakeaway" data-arg="' + esc(mp.id) + '" style="min-height:110px" placeholder="例如：看到两期比重差先比 a 与 b，a>b 上升且结果必小于 |a-b|。">' + esc(mp.takeaway || '') + '</textarea></label>' +
+    '<div class="row-wrap" style="margin-bottom:12px">' +
+    '<button class="btn small tonal auto" data-act="mp-ai-summarize" data-mp="' + esc(mp.id) + '">' + ico('spark', 'ico-sm') + '<span>AI 帮我提炼错因口诀</span></button></div>' +
+    '<div class="row-wrap" style="margin-bottom:12px">' +
+    '<button class="btn small ' + (mp.cardSaved ? 'ok' : 'learn') + ' auto" data-act="mp-save-fc" data-mp="' + esc(mp.id) + '">' + (mp.cardSaved ? '✓ 已存入闪卡本' : '存入考点闪卡（FSRS）') + '</button>' +
+    '<button class="btn small ' + (mp.memSaved ? 'ok' : 'tonal') + ' auto" data-act="mp-save-mem" data-mp="' + esc(mp.id) + '">' + (mp.memSaved ? '✓ 已写入学习记忆' : '写入个人学习记忆') + '</button></div>' +
+    '<button class="btn ok" data-act="mp-complete" data-mp="' + esc(mp.id) + '">' + (mp.status === 'done' ? '已精通 · 返回列表' : '标记本考点已精通 ✓') + '</button></section>';
 }
 function openShizhengUpdateModal() {
   aiPendingFetch = null;
@@ -4102,6 +4677,10 @@ function onDocClick(e) {
     if (blk) { blk.classList.toggle('shown'); return; }
   }
   var t = e.target.closest('[data-act]'); if (!t) return;
+  if (t.dataset.act === 'zoom') {
+    var optBtn = t.closest('button.opt');
+    if (optBtn && !optBtn.disabled) t = optBtn;
+  }
   var act = t.dataset.act, arg = t.dataset.arg;
   switch (act) {
     case 'nav': go(arg); break;
@@ -4131,6 +4710,212 @@ function onDocClick(e) {
       }
       break;
     case 'ai-history-open': openAiHistoryModal(); break;
+    case 'ai-save-memory':
+      if (aiChatState) {
+        var csM = findAiSession(aiChatState.sessionId);
+        var msgsM = (csM && csM.messages) || [];
+        var lastBotM = msgsM.filter(function (m) { return m.role === 'assistant' && m.content; }).pop();
+        var seedTxt = lastBotM ? String(lastBotM.content).replace(/[#*`>\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) : '';
+        var bankM = aiChatState.bank || inferBankFromQuery((csM && csM.title) || '') || '通用';
+        showPrompt('记入个人学习记忆（' + bankM + '）', '精简成一句易错点或口诀', function (val) {
+          var finalTxt = (val || seedTxt).trim();
+          if (addCustomMemoryFact(bankM, finalTxt, 'AI 对话沉淀')) toast('已写入个人学习记忆');
+          else toast('记忆内容为空或已存在');
+        });
+        var mi = $('#mod-inp'); if (mi && seedTxt) mi.value = seedTxt;
+      }
+      break;
+    case 'mem-open': openMemoryModal(); break;
+    case 'mem-save-prefs':
+      userMemory.goalNote = (($('#mem-goal-inp') || {}).value || '').trim().slice(0, 120);
+      userMemory.styleNote = (($('#mem-style-inp') || {}).value || '').trim().slice(0, 120);
+      saveUserMemory(); toast('已保存学习画像偏好'); openMemoryModal(); break;
+    case 'mem-add-fact':
+      var mBank = (($('#mem-fact-bank') || {}).value || '通用');
+      var mTxt = (($('#mem-fact-inp') || {}).value || '').trim();
+      if (addCustomMemoryFact(mBank, mTxt, '手动记录')) { toast('已添加记忆'); openMemoryModal(); }
+      else toast('请填写内容（且勿重复）');
+      break;
+    case 'mem-del-fact':
+      userMemory.customFacts = (userMemory.customFacts || []).filter(function (f) { return f && f.id !== arg; });
+      saveUserMemory(); openMemoryModal(); break;
+    case 'mem-toggle-mute':
+      var mkIdx = (userMemory.mutedAutoKeys || []).indexOf(arg);
+      if (mkIdx >= 0) userMemory.mutedAutoKeys.splice(mkIdx, 1);
+      else userMemory.mutedAutoKeys.push(arg);
+      saveUserMemory(); openMemoryModal(); break;
+    case 'mp-auto-start': startRecommendedMasteryPath(); break;
+    case 'mp-start-lesson':
+      createOrOpenMasteryPath({
+        bank: t.dataset.bank, topic: t.dataset.topic || '',
+        methodId: t.dataset.method || '', lessonIdx: +t.dataset.sec, title: t.dataset.title || ''
+      }); break;
+    case 'lesson-mastery':
+      if (S.curMethodLessons) {
+        var mlc = S.curMethodLessons.cards.find(function (c) { return c.idx === +t.dataset.sec; });
+        if (mlc) createOrOpenMasteryPath({
+          bank: S.curMethodLessons.bank || '资料', topic: mlc.topic || '',
+          methodId: S.curMethodLessons.id, lessonIdx: mlc.idx,
+          title: (S.curMethodLessons.bank || '') + ' · ' + mlc.title
+        });
+      }
+      break;
+    case 'weak-mastery':
+      var wmm = methodForBank(t.dataset.bank);
+      createOrOpenMasteryPath({
+        bank: t.dataset.bank, topic: t.dataset.topic || '',
+        methodId: wmm ? wmm.id : '', lessonIdx: null,
+        title: t.dataset.bank + (t.dataset.topic ? (' · ' + t.dataset.topic) : '')
+      }); break;
+    case 'mp-del':
+      masteryPaths = masteryPaths.filter(function (m) { return m && m.id !== arg; });
+      saveMasteryPaths(); toast('已移除'); render(); break;
+    case 'mp-goto-stage':
+      var mpG = findMasteryPath(t.dataset.mp);
+      if (mpG) { mpG.stage = +t.dataset.stage; mpG.updatedAt = Date.now(); saveMasteryPaths(); render(); }
+      break;
+    case 'mp-set-diag':
+      var mpD = findMasteryPath(t.dataset.mp);
+      if (mpD) { mpD.diagLevel = t.dataset.level; mpD.stage = 1; mpD.updatedAt = Date.now(); saveMasteryPaths(); render(); }
+      break;
+    case 'mp-ai-diag':
+      var mpAD = findMasteryPath(t.dataset.mp);
+      if (mpAD) {
+        var dSys = withMemoryPrompt('你是公考诊断教练。请针对「' + mpAD.title + '」一次出 2 道极简判型/概念摸底小题（不要剧透答案），等用户作答后再定位薄弱点。', mpAD.bank);
+        openAiChatDrawer('摸底诊断 · ' + mpAD.title, dSys, '请给我出 2 道摸底小题诊断我的基础。', mpAD.title, {
+          bank: mpAD.bank, quickChips: ['给我一点提示', '直接告诉我薄弱点和怎么补'], placeholder: '输入你的思路或答案…'
+        });
+      }
+      break;
+    case 'mp-ai-teach':
+      var mpAT = findMasteryPath(t.dataset.mp);
+      if (mpAT) {
+        if (S._mpCurCard) openLessonAiTeachDirect(mpAT.methodId || mpAT.bank, mpAT.bank, S._mpCurCard);
+        else openLearnAiAsk('请用 3 分钟大白话给我精讲「' + mpAT.title + '」的核心步骤与避坑点');
+      }
+      break;
+    case 'mp-ai-quiz':
+      var mpAQ = findMasteryPath(t.dataset.mp);
+      if (mpAQ) {
+        if (S._mpCurCard) openLessonAiQuizDirect(mpAQ.methodId || mpAQ.bank, mpAQ.bank, S._mpCurCard);
+        else openLearnAiAsk('请用苏格拉底法出 1 道「' + mpAQ.title + '」小测题考我，先别给答案');
+      }
+      break;
+    case 'mp-goto-quiz':
+      var mpQ0 = findMasteryPath(t.dataset.mp);
+      if (mpQ0) {
+        if (mpQ0.methodId && mpQ0.lessonIdx != null) markLearned(lessonDoneKey(mpQ0.methodId, mpQ0.lessonIdx));
+        mpQ0.stage = 2; mpQ0.updatedAt = Date.now(); saveMasteryPaths(); render();
+      }
+      break;
+    case 'mp-reseed-quiz':
+      var mpRS = findMasteryPath(t.dataset.mp);
+      if (mpRS) { mpRS.quizIds = mpSelectQuizIds(mpRS); mpRS.quizAnswers = {}; mpRS.quizScore = null; saveMasteryPaths(); render(); }
+      break;
+    case 'mp-ai-variant':
+      var mpAV = findMasteryPath(t.dataset.mp);
+      if (mpAV) {
+        var vSys = withMemoryPrompt('你是公考命题教练。请围绕「' + mpAV.title + '」现场出 1 道高质量变式单选题（A/B/C/D），先不要公布答案与解析，等用户作答后再详细点评。', mpAV.bank);
+        openAiChatDrawer('AI 变式题 · ' + mpAV.title, vSys, '请出一道「' + mpAV.title + '」变式单选题（先不给答案）。', mpAV.title, {
+          bank: mpAV.bank, quickChips: ['给我一点提示', '公布答案与解析', '再出一题'], placeholder: '输入选项 A/B/C/D…'
+        });
+      }
+      break;
+    case 'mp-pick':
+      var mpP = findMasteryPath(t.dataset.mp);
+      if (mpP && t.dataset.qid && t.dataset.opt) {
+        mpP.quizAnswers = mpP.quizAnswers || {};
+        if (!mpP.quizAnswers[t.dataset.qid]) {
+          mpP.quizAnswers[t.dataset.qid] = t.dataset.opt;
+          mpP.updatedAt = Date.now();
+          S._keepScroll = true;
+          saveMasteryPaths(); render();
+        }
+      }
+      break;
+    case 'mp-q-ai':
+      var mpQA = findMasteryPath(t.dataset.mp), qqMp = qById(t.dataset.qid);
+      if (mpQA && qqMp) openAiCoachDrawer(qqMp, (mpQA.quizAnswers || {})[qqMp.id] || '');
+      break;
+    case 'mp-finish-quiz':
+      var mpF = findMasteryPath(t.dataset.mp);
+      if (mpF) {
+        var fItems = (mpF.quizIds || []).map(qById).filter(Boolean);
+        var fRes = {}, fPick = {}, fOk = 0, fWrongTopics = [], srsChg = false;
+        fItems.forEach(function (q) {
+          var pk = (mpF.quizAnswers || {})[q.id] || '';
+          if (pk) fPick[q.id] = pk;
+          var ok = BaseCore.isCorrect(q, pk);
+          fRes[q.id] = ok;
+          if (ok) fOk++; else fWrongTopics.push(q.topic || q.bank);
+          if (updateSrs(q.id, ok, 'mastery')) srsChg = true;
+        });
+        if (fItems.length) {
+          if (srsChg) storeSet(LS.srs, srs);
+          addRecord({ t: 'session', date: todayStr(), ts: isoLocal(), profile: profile() ? profile().id : '', mode: 'mastery', ids: fItems.map(function (x) { return x.id; }), picked: fPick, results: fRes, seconds: 0 });
+          mpF.quizScore = { c: fOk, n: fItems.length };
+          if (!mpF.takeaway && fWrongTopics.length) {
+            mpF.takeaway = '易错点：' + Array.from(new Set(fWrongTopics)).join('、') + '；做题先判题型再代公式，警惕偷换主体与口径。';
+          }
+        }
+        mpF.stage = 3; mpF.updatedAt = Date.now(); saveMasteryPaths(); render();
+      }
+      break;
+    case 'mp-ai-summarize':
+      var mpS = findMasteryPath(t.dataset.mp);
+      if (mpS) {
+        if (!aiCfg.apiKey) { toast('请先在「我的 → AI 接口」配置 API Key'); break; }
+        var wrongDesc = (mpS.quizIds || []).map(qById).filter(function (q) { return q && !BaseCore.isCorrect(q, (mpS.quizAnswers || {})[q.id] || ''); })
+          .map(function (q) { return '错题(' + (q.topic || q.bank) + ')：' + BaseCore.stripImages(q.stem).slice(0, 60) + ' 答案' + q.answer; }).join('；');
+        toast('正在提炼口诀…');
+        callAiChat([
+          { role: 'system', content: withMemoryPrompt('你是公考口诀编辑。请用 1-2 句简洁大白话（不超过 80 字）总结该考点的核心口诀与最容易踩的坑，不要多余寒暄。', mpS.bank) },
+          { role: 'user', content: '考点：' + mpS.title + (wrongDesc ? ('\n本轮错题：' + wrongDesc) : '') }
+        ], { temperature: 0.2 }).then(function (txt) {
+          var cleanS = String(txt || '').trim().slice(0, 140);
+          mpS.takeaway = cleanS; saveMasteryPaths();
+          var taS = $('#mp-takeaway-ta'); if (taS) taS.value = cleanS;
+          toast('已自动填入错因口诀');
+        }).catch(function (err) { toast('提炼失败：' + err.message); });
+      }
+      break;
+    case 'mp-save-fc':
+      var mpFC = findMasteryPath(t.dataset.mp);
+      if (mpFC) {
+        var noteFC = (mpFC.takeaway || (($('#mp-takeaway-ta') || {}).value || '')).trim();
+        if (!noteFC) { toast('请先填写口诀或错因总结'); break; }
+        mpFC.takeaway = noteFC;
+        addFlashcardItem({ bank: mpFC.bank, methodId: mpFC.methodId, lessonTitle: mpFC.title, front: mpFC.title + ' · 核心口诀与避坑', back: noteFC });
+        mpFC.cardSaved = true; saveMasteryPaths(); toast('已存入 FSRS 闪卡本'); render();
+      }
+      break;
+    case 'mp-save-mem':
+      var mpM = findMasteryPath(t.dataset.mp);
+      if (mpM) {
+        var noteM = (mpM.takeaway || (($('#mp-takeaway-ta') || {}).value || '')).trim();
+        if (!noteM) { toast('请先填写口诀或错因总结'); break; }
+        mpM.takeaway = noteM;
+        addCustomMemoryFact(mpM.bank, mpM.title + '：' + noteM, '精通之路');
+        mpM.memSaved = true; saveMasteryPaths(); toast('已写入个人学习记忆'); render();
+      }
+      break;
+    case 'mp-complete':
+      var mpC = findMasteryPath(t.dataset.mp);
+      if (mpC) {
+        if (mpC.status !== 'done') {
+          mpC.status = 'done'; mpC.updatedAt = Date.now(); saveMasteryPaths();
+          toast('恭喜！「' + mpC.title + '」已标记精通');
+        }
+        go('mastery');
+      }
+      break;
+    case 'fc-export-anki':
+      var expCards = (S.fcBank && S.fcBank !== '全部') ? flashcards.filter(function (c) { return c && (c.bank || '通用') === S.fcBank; }) : flashcards;
+      if (!expCards.length) { toast('当前没有可导出的闪卡'); break; }
+      var ankiTsv = buildAnkiTsv(expCards);
+      download('行测申论通-Anki闪卡-' + todayStr() + '.txt', ankiTsv, 'text/tab-separated-values;charset=utf-8');
+      if (!isNativeApp()) toast('已导出 ' + expCards.length + ' 张 Anki 闪卡（Anki 中 文件 → 导入 即可）');
+      break;
     case 'ai-resume': closeModal(); openAiChatDrawer('', '', '', '', { resumeSessionId: arg }); break;
     case 'ai-hist-del':
       aiSessions = aiSessions.filter(function (s) { return s && s.id !== arg; });
@@ -4273,7 +5058,9 @@ function onDocClick(e) {
     case 'ai-go-settings': closeDrawer(); go('settings'); break;
     case 'ai-copy-last':
       if (aiChatState) {
-        var lastBot = aiChatState.messages.filter(function (m) { return m.role === 'assistant'; }).pop();
+        var cs = findAiSession(aiChatState.sessionId);
+        var cms = (cs && cs.messages) || aiChatState.messages || [];
+        var lastBot = cms.filter(function (m) { return m.role === 'assistant'; }).pop();
         copyText((lastBot && lastBot.content) || aiChatState.copyText || '').then(function (ok) { toast(ok ? '已复制回复' : '复制失败'); });
       }
       break;
@@ -4353,7 +5140,7 @@ function onDocClick(e) {
       if (qe) download('申论-' + qe.topic + '-' + qe.id + '.md', '# ' + qe.topic + '\n\n' + (es.text || '') + '\n', 'text/markdown;charset=utf-8'); break;
     case 'essay-clear': showConfirm('清空正文？', '清空后无法恢复。', '清空', function () { saveEssay(arg, ''); render(); }, true); break;
     case 'data-export':
-      var bundle = { _beikaoBackup: 2, exportedAt: isoLocal(), records: records, favs: favs, srs: srs, customProfiles: customProfiles, essays: storeGet(LS.essays, {}), extraShizheng: extraShizheng, extraSzQuestions: extraSzQuestions, teacherPrefs: teacherPrefs, flashcards: flashcards };
+      var bundle = { _beikaoBackup: 2, exportedAt: isoLocal(), records: records, favs: favs, srs: srs, customProfiles: customProfiles, essays: storeGet(LS.essays, {}), extraShizheng: extraShizheng, extraSzQuestions: extraSzQuestions, teacherPrefs: teacherPrefs, flashcards: flashcards, userMemory: userMemory, masteryPaths: masteryPaths };
       download('beikao-backup-' + todayStr() + '.json', JSON.stringify(bundle, null, 1), 'application/json');
       if (!isNativeApp()) toast('已导出完整备份（' + records.length + ' 条记录，不含 API Key）');
       break;
@@ -4443,6 +5230,7 @@ function onDocChange(e) {
   if (f === 'topicBank') { S.topicBank = t.value; S.topicTag = null; render(); }
   else if (f === 'quickWithImg') { settings.quickWithImg = !!t.checked; saveSettings(); }
   else if (f === 'autoOtaCheck') { settings.autoOtaCheck = !!t.checked; saveSettings(); }
+  else if (f === 'memEnabled') { userMemory.enabled = !!t.checked; saveUserMemory(); toast(userMemory.enabled ? '已开启个人学习记忆注入' : '已暂停注入个人学习记忆'); }
   else if (f === 'import') {
     var file = t.files && t.files[0]; if (!file) return;
     var fr = new FileReader();
@@ -4473,6 +5261,7 @@ function onDocInput(e) {
     }, 220);
   }
   else if (f === 'rootInput') { settings.root = t.value.trim() || null; saveSettings(); }
+  else if (f === 'mpTakeaway') { var mpT = findMasteryPath(t.dataset.arg); if (mpT) { mpT.takeaway = t.value; clearTimeout(inputTimers.mpT); inputTimers.mpT = setTimeout(saveMasteryPaths, 350); } }
   else if (f === 'essayText') { var qid = t.dataset.arg; clearTimeout(inputTimers.essay); inputTimers.essay = setTimeout(function () { saveEssay(qid, t.value); }, 500); updateEssayCount(); }
 }
 function debRender(tag) {
