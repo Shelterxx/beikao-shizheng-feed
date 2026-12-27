@@ -20,17 +20,57 @@ const INDEX_FILE = path.join(PUB_DIR, 'index.html');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
+const NAMED_ENTITIES = {
+  nbsp: ' ',
+  ensp: ' ',
+  emsp: ' ',
+  thinsp: ' ',
+  zwnj: '',
+  zwj: '',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  ldquo: '“',
+  rdquo: '”',
+  lsquo: '‘',
+  rsquo: '’',
+  mdash: '—',
+  ndash: '–',
+  hellip: '…',
+  middot: '·',
+  bull: '•',
+  copy: '©',
+  deg: '°',
+  times: '×',
+  divide: '÷'
+};
+
+const BOILERPLATE_RE = /版权所有|ICP备|京公网安备|公网安备|网站标识码|联系我们|关于我们|主办单位|承办单位|技术支持|废止，失效|宣布失效|分享到|打印本页|扫一扫|微信扫一扫|推荐阅读|相关阅读|延伸阅读|^\d{4}[-/年]\d{1,2}[-/月]\d{1,2}\s*(?:来源|发布)[:：]?/;
+const META_PREFIX_RE = /^(?:来源|发布时间|作者|编辑|责任编辑)[:：]/;
+const HTML_ENTITY_RE = /&(?:[a-z]+|#\d+|#x[0-9a-f]+);/i;
+const HTML_LEAK_RE = /[<>]|class\s*=|style\s*=|ms-if\s*=|display\s*:\s*none/i;
+const TAG_RE = /<(?:[^>"']|"[^"]*"|'[^']*')*>/g;
+
 function decodeHtml(s) {
   return String(s || '')
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&([a-z]+|#\d+|#x[0-9a-f]+);/gi, (m, ent) => {
+      const low = ent.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, low)) return NAMED_ENTITIES[low];
+      if (low.startsWith('#x')) {
+        const cp = parseInt(low.slice(2), 16);
+        try { return Number.isFinite(cp) ? String.fromCodePoint(cp) : m; } catch { return ''; }
+      }
+      if (low.startsWith('#')) {
+        const cp = Number(low.slice(1));
+        try { return Number.isFinite(cp) ? String.fromCodePoint(cp) : m; } catch { return ''; }
+      }
+      return m;
+    })
+    .replace(/[\uFFFD\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -40,8 +80,10 @@ function stripTags(html) {
     String(html || '')
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+      .replace(/<textarea[\s\S]*?<\/textarea>/gi, ' ')
       .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<[^>]+>/g, ' ')
+      .replace(TAG_RE, ' ')
   );
 }
 
@@ -56,6 +98,19 @@ function inferDate(rawDate, url) {
   return new Date().toISOString().slice(0, 10);
 }
 
+function countReplacementChars(str) {
+  const m = String(str || '').match(/\uFFFD/g);
+  return m ? m.length : 0;
+}
+
+function detectGbCharset(contentType, buf) {
+  const gbRe = /charset\s*=\s*["']?\s*(?:gbk|gb2312|gb18030)\b/i;
+  if (gbRe.test(String(contentType || ''))) return true;
+  const head = new TextDecoder('latin1').decode(buf.slice(0, 2048));
+  const metaMatch = head.match(/<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi) || [];
+  return metaMatch.some((tag) => gbRe.test(tag));
+}
+
 async function fetchText(url, timeoutMs = 12000) {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
@@ -65,7 +120,17 @@ async function fetchText(url, timeoutMs = 12000) {
       signal: ac.signal
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.text();
+    const buf = await res.arrayBuffer();
+    if (detectGbCharset(res.headers.get('content-type'), buf)) {
+      return new TextDecoder('gb18030').decode(buf);
+    }
+    const utf8 = new TextDecoder('utf-8').decode(buf);
+    const badUtf8 = countReplacementChars(utf8);
+    if (badUtf8 > 0) {
+      const gb = new TextDecoder('gb18030').decode(buf);
+      if (countReplacementChars(gb) < badUtf8) return gb;
+    }
+    return utf8;
   } finally {
     clearTimeout(timer);
   }
@@ -152,15 +217,139 @@ function parseRssXml(txt, src) {
   }).filter((x) => x.title && /^https?:\/\//.test(x.url));
 }
 
+function stripHiddenBlocks(html) {
+  return String(html || '')
+    .replace(/<(p|div|span)\b(?:[^>"']|"[^"]*"|'[^']*')*(?:display\s*:\s*none|\bfzwj\b)(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1>/gi, ' ');
+}
+
+function filterValidParagraphs(rawBlocks) {
+  const out = [];
+  const seen = new Set();
+  for (const blk of rawBlocks) {
+    const p = stripTags(blk);
+    if (p.length < 16) continue;
+    if (BOILERPLATE_RE.test(p) || META_PREFIX_RE.test(p)) continue;
+    if (seen.has(p)) continue;
+    seen.add(p);
+    out.push(p);
+  }
+  return out;
+}
+
 function extractArticleExcerpt(html) {
-  // 优先截取常见正文容器，避免菜单/页脚噪音
-  const body = String(html || '')
+  // 优先截取常见官方正文容器，剥离隐藏块与页脚噪音
+  let body = String(html || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ');
-  const paras = (body.match(/<p[^>]*>[\s\S]*?<\/p>/gi) || [])
-    .map((p) => stripTags(p))
-    .filter((p) => p.length >= 16 && !/版权所有|ICP备|网站标识码|联系我们|关于我们|主办单位/.test(p));
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<textarea[\s\S]*?<\/textarea>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ');
+  body = stripHiddenBlocks(body);
+
+  const containerMatch = body.match(/<(?:div|article)\b(?:[^>"']|"[^"]*"|'[^']*')*(?:TRS_Editor|Custom_UnionStyle|view_TRS_UEDITOR|article[-_]content|xl_con|content[-_]body|art[-_]con|detail[-_]con)(?:[^>"']|"[^"]*"|'[^']*')*>|<article\b(?:[^>"']|"[^"]*"|'[^']*')*>/i);
+  let scope = body;
+  if (containerMatch) {
+    scope = body.slice(containerMatch.index + containerMatch[0].length, containerMatch.index + containerMatch[0].length + 24000);
+  } else {
+    scope = body.slice(0, 24000);
+  }
+  const footerIdx = scope.search(/版权所有|网站标识码|class\s*=\s*["'][^"']*\bfooter\b|id\s*=\s*["']footer["']/i);
+  if (footerIdx > 0) scope = scope.slice(0, footerIdx);
+
+  const pMatches = [];
+  const pRe = /<p\b(?:[^>"']|"[^"]*"|'[^']*')*>([\s\S]*?)<\/p>/gi;
+  let m;
+  while ((m = pRe.exec(scope)) !== null) pMatches.push(m[1]);
+  let paras = filterValidParagraphs(pMatches);
+
+  // 生态环境部等站点使用 <div> 排版而非 <p>
+  if (paras.length < 2) {
+    const dMatches = [];
+    const divRe = /<div\b(?:[^>"']|"[^"]*"|'[^']*')*>((?:(?!<div\b)[\s\S])*?)<\/div>/gi;
+    while ((m = divRe.exec(scope)) !== null) dMatches.push(m[1]);
+    const divParas = filterValidParagraphs(dMatches);
+    const seen = new Set(paras);
+    for (const dp of divParas) {
+      if (!seen.has(dp)) {
+        seen.add(dp);
+        paras.push(dp);
+      }
+    }
+  }
   return paras.join(' ').slice(0, 1200);
+}
+
+function isDirtySummary(it) {
+  const s = String(it?.summary || '');
+  if (!s.trim() || s.trim().length < 20) return Boolean(it?.url && /^https?:\/\//.test(it.url));
+  if (HTML_LEAK_RE.test(s)) return true;
+  if (HTML_ENTITY_RE.test(s)) return true;
+  if (BOILERPLATE_RE.test(s)) return true;
+  if (s.includes('\uFFFD')) return true;
+  return false;
+}
+
+async function repairDirtyItems(feed) {
+  let repaired = 0;
+  let refetched = 0;
+  const maxRefetch = 20;
+  for (const it of feed.items || []) {
+    if (!it) continue;
+    const rawTitle = String(it.title || '');
+    if (HTML_ENTITY_RE.test(rawTitle) || /[\uFFFD\x00-\x08\x0B\x0C\x0E-\x1F]/.test(rawTitle)) {
+      const cleanedTitle = decodeHtml(rawTitle);
+      if (cleanedTitle && cleanedTitle !== rawTitle) {
+        it.title = cleanedTitle;
+        repaired++;
+      }
+    }
+    if (!isDirtySummary(it)) continue;
+    const rawSum = String(it.summary || '');
+    const onlyEntity = rawSum.trim().length >= 20
+      && HTML_ENTITY_RE.test(rawSum)
+      && !HTML_LEAK_RE.test(rawSum)
+      && !BOILERPLATE_RE.test(rawSum)
+      && !rawSum.includes('\uFFFD');
+    if (onlyEntity) {
+      const cleaned = decodeHtml(rawSum);
+      if (cleaned !== rawSum) {
+        it.summary = cleaned;
+        repaired++;
+      }
+      continue;
+    }
+    if (refetched < maxRefetch && it.url && /^https?:\/\//.test(it.url)) {
+      refetched++;
+      try {
+        const html = await fetchText(it.url, 10000);
+        const ex = extractArticleExcerpt(html);
+        if (ex && ex.length >= 20) {
+          it.summary = ex.slice(0, 180);
+          repaired++;
+          console.log(`[REPAIR] refetched ${it.url} -> ${it.summary.slice(0, 60)}...`);
+          continue;
+        }
+      } catch (e) {
+        console.warn(`[REPAIR-WARN] ${it.url}: ${e.message}`);
+      }
+    }
+    // 兜底清洗：去残余标签与噪音句，若仍脏则置空
+    const fallback = stripTags(rawSum)
+      .split(/(?<=[。！？；])/)
+      .map((s) => s.trim())
+      .filter((s) => s && !BOILERPLATE_RE.test(s) && !HTML_LEAK_RE.test(s))
+      .join(' ')
+      .trim();
+    const nextSum = (!fallback || fallback.length < 8 || BOILERPLATE_RE.test(fallback) || HTML_LEAK_RE.test(fallback) || fallback.includes('\uFFFD'))
+      ? ''
+      : fallback.slice(0, 180);
+    if (nextSum !== rawSum) {
+      it.summary = nextSum;
+      repaired++;
+    }
+  }
+  console.log(`[REPAIR] repaired=${repaired} (refetched=${refetched})`);
+  return repaired;
 }
 
 function fnv1a(str) {
@@ -267,6 +456,9 @@ async function main() {
     feed.items = Array.isArray(feed.items) ? feed.items : [];
     feed.questions = Array.isArray(feed.questions) ? feed.questions : [];
   }
+
+  // 0) 存量历史条目自检修复（脏 HTML / 未解码实体 / 页脚噪音 / 空摘要）
+  await repairDirtyItems(feed);
 
   const seenItems = new Set(feed.items.map((x) => x.url || x.title));
   const seenTitles = new Set(feed.items.map((x) => x.title));
