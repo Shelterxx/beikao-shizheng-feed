@@ -2,8 +2,9 @@ name: Daily Shizheng Feed
 
 on:
   schedule:
-    # 北京时间每天 07:30（UTC 23:30）自动更新
-    - cron: '30 23 * * *'
+    # 避开 UTC 0 点半点高峰：北京时间 05:17（UTC 21:17）早间更新 + 17:43（UTC 09:43）傍晚补抓
+    - cron: '17 21 * * *'
+    - cron: '43 9 * * *'
   workflow_dispatch:
 
 permissions:
@@ -46,6 +47,10 @@ jobs:
           else
             echo "No changes to commit."
           fi
+
+      - name: Purge jsDelivr cache
+        run: |
+          curl -fsSL "https://purge.jsdelivr.net/gh/Shelterxx/beikao-shizheng-feed@main/public/shizheng-feed.json" || true
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
