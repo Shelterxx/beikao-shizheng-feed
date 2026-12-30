@@ -970,8 +970,8 @@ var LS = {
   slashed: 'beikao.slashed',
   lessonGuides: 'beikao.lessonGuides'
 };
-var CACHE_VER = 'beikao-v9';
-var APP_SHELL_VERSION = '1.8.0';
+var CACHE_VER = 'beikao-v10';
+var APP_SHELL_VERSION = '1.8.1';
 var DEFAULT_OTA_URL = 'https://shelterxx.github.io/beikao-shizheng-feed/ota/manifest.json';
 var DEFAULT_OTA_FALLBACK = 'https://cdn.jsdelivr.net/gh/Shelterxx/beikao-shizheng-feed@main/public/ota/manifest.json';
 var BANK_ORDER = ['政治', '常识', '时政', '言语', '数量', '判断', '资料', '申论', '专业知识-环境'];
@@ -1218,7 +1218,7 @@ var AI_PRESETS = [
 ];
 var DEFAULT_FEED_URL = 'https://shelterxx.github.io/beikao-shizheng-feed/shizheng-feed.json';
 var DEFAULT_FEED_FALLBACK = 'https://cdn.jsdelivr.net/gh/Shelterxx/beikao-shizheng-feed@main/public/shizheng-feed.json';
-var aiCfg = Object.assign({ provider: 'deepseek', baseUrl: 'https://api.deepseek.com/v1', apiKey: '', model: 'deepseek-chat', webSearch: false, sendImages: true, feedUrl: DEFAULT_FEED_URL, autoFeedSync: true, lastFeedSync: 0, lastFeedDate: '' }, storeGet(LS.ai, {}));
+var aiCfg = Object.assign({ provider: 'deepseek', baseUrl: 'https://api.deepseek.com/v1', apiKey: '', model: 'deepseek-chat', webSearch: false, sendImages: true, feedUrl: DEFAULT_FEED_URL, autoFeedSync: true, lastFeedSync: 0, lastFeedDate: '', lastFeedRemoteDate: '' }, storeGet(LS.ai, {}));
 if (!aiCfg.feedUrl) aiCfg.feedUrl = DEFAULT_FEED_URL;
 if (typeof aiCfg.sendImages !== 'boolean') aiCfg.sendImages = true;
 var slashed = storeGet(LS.slashed, {});
@@ -5546,10 +5546,26 @@ function fmtLastSync(ts) {
   var d = new Date(ts);
   return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
+function feedWithCacheBust(url) {
+  var u = String(url || '').trim();
+  if (!u) return u;
+  return u + (u.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+}
+function feedRemoteDate(payload) {
+  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    if (payload.updatedAt) {
+      var d = new Date(payload.updatedAt);
+      if (!isNaN(d.getTime())) return BaseCore.dateStr(d);
+    }
+    var first = Array.isArray(payload.items) && payload.items[0];
+    if (first && first.date) return String(first.date).slice(0, 10);
+  }
+  return '';
+}
 function fetchShizhengFeedWithFallback(url) {
   var primary = String(url || '').trim() || DEFAULT_FEED_URL;
-  return httpGetText(primary).catch(function (err) {
-    if (primary === DEFAULT_FEED_URL) return httpGetText(DEFAULT_FEED_FALLBACK);
+  return httpGetText(feedWithCacheBust(primary)).catch(function (err) {
+    if (primary === DEFAULT_FEED_URL) return httpGetText(feedWithCacheBust(DEFAULT_FEED_FALLBACK));
     throw err;
   });
 }
@@ -5561,11 +5577,15 @@ function autoSyncShizhengOnBoot() {
   var hasDirtyLocal = (extraShizheng || []).some(function (it) {
     return it && (isDirtySzText(it.summary) || isDirtySzText(it.title) || !(it.summary || '').trim());
   });
-  if (!hasDirtyLocal && aiCfg.lastFeedDate === today && (Date.now() - (aiCfg.lastFeedSync || 0)) < 12 * 3600 * 1000) return;
+  var cooldownMs = (aiCfg.lastFeedRemoteDate === today) ? (6 * 3600 * 1000) : (2 * 3600 * 1000);
+  if (!hasDirtyLocal && aiCfg.lastFeedDate === today && (Date.now() - (aiCfg.lastFeedSync || 0)) < cooldownMs) return;
   fetchShizhengFeedWithFallback(url).then(function (txt) {
     var payload; try { payload = JSON.parse(txt); } catch (e) { payload = parseJsonl(txt); }
     var res = mergeShizhengPayload(payload);
-    aiCfg.lastFeedSync = Date.now(); aiCfg.lastFeedDate = today; saveAiCfg();
+    aiCfg.lastFeedSync = Date.now();
+    aiCfg.lastFeedDate = today;
+    aiCfg.lastFeedRemoteDate = feedRemoteDate(payload);
+    saveAiCfg();
     if (res.addedI > 0 || res.updatedI > 0 || res.addedQ > 0) {
       var parts = [];
       if (res.addedI) parts.push('+' + res.addedI + ' 条');
@@ -5585,7 +5605,10 @@ function runShizhengFeedPull() {
   fetchShizhengFeedWithFallback(url).then(function (txt) {
     var payload; try { payload = JSON.parse(txt); } catch (e) { payload = parseJsonl(txt); }
     var res = mergeShizhengPayload(payload);
-    aiCfg.lastFeedSync = Date.now(); aiCfg.lastFeedDate = todayStr(); saveAiCfg();
+    aiCfg.lastFeedSync = Date.now();
+    aiCfg.lastFeedDate = todayStr();
+    aiCfg.lastFeedRemoteDate = feedRemoteDate(payload);
+    saveAiCfg();
     var msg = '新增 ' + res.addedI + ' 条时政' + (res.updatedI ? ('，修复 ' + res.updatedI + ' 条旧摘要') : '') + '，' + res.addedQ + ' 道自测题';
     if (st) st.textContent = '拉取成功：' + msg;
     toast('时政更新：' + msg);
